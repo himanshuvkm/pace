@@ -41,3 +41,8 @@ example
 # generated native folders
 /ios
 /android
+
+# local storage & superpowers
+.superpowers/
+.pglite-data/
+server/.pglite-data/
