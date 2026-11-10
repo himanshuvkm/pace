@@ -1,0 +1,20 @@
+import dotenv from 'dotenv';
+dotenv.config();
+
+import { createApp } from './app';
+import { initDb } from './db';
+
+const PORT = Number(process.env.PORT) || 4000;
+
+async function start() {
+  await initDb();
+  const app = createApp();
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[RunMate Server] Listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('[RunMate Server] Fatal startup error:', err);
+  process.exit(1);
+});
