@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT,
+  name TEXT NOT NULL,
+  avatar_url TEXT,
+  auth_provider TEXT NOT NULL DEFAULT 'local',
+  google_id TEXT UNIQUE,
+  onboarding_completed BOOLEAN NOT NULL DEFAULT false,
+  bio TEXT DEFAULT '',
+  gender TEXT DEFAULT '',
+  mode_preference TEXT NOT NULL DEFAULT 'both',
+  pace_min_per_km NUMERIC NOT NULL DEFAULT 5.30,
+  preferred_distance_km NUMERIC NOT NULL DEFAULT 5.0,
+  preferred_time_slot TEXT NOT NULL DEFAULT 'morning',
+  running_vibe TEXT[] NOT NULL DEFAULT '{}',
+  streak_count INT NOT NULL DEFAULT 1,
+  last_lat DOUBLE PRECISION NOT NULL DEFAULT 28.6139,
+  last_lng DOUBLE PRECISION NOT NULL DEFAULT 77.2090,
+  emergency_contact TEXT DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
