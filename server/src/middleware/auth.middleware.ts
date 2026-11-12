@@ -7,17 +7,17 @@ export interface AuthenticatedRequest extends Request {
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const token = authHeader?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!token) {
     res.status(401).json({ error: 'Authentication token required' });
     return;
   }
 
-  const token = authHeader.split(' ')[1];
   try {
     const decoded = verifyToken(token);
     req.userId = decoded.userId;
     next();
-  } catch (err) {
+  } catch {
     res.status(401).json({ error: 'Invalid or expired token' });
   }
 }

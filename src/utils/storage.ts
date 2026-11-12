@@ -5,11 +5,7 @@ const TOKEN_KEY = 'runmate_auth_token';
 
 export async function saveAuthToken(token: string): Promise<void> {
   if (Platform.OS === 'web') {
-    try {
-      localStorage.setItem(TOKEN_KEY, token);
-    } catch {
-      // Ignore web storage quota or privacy mode errors
-    }
+    localStorage.setItem(TOKEN_KEY, token);
     return;
   }
   await SecureStore.setItemAsync(TOKEN_KEY, token);
@@ -28,11 +24,7 @@ export async function getAuthToken(): Promise<string | null> {
 
 export async function removeAuthToken(): Promise<void> {
   if (Platform.OS === 'web') {
-    try {
-      localStorage.removeItem(TOKEN_KEY);
-    } catch {
-      // Ignore web storage quota or privacy mode errors
-    }
+    localStorage.removeItem(TOKEN_KEY);
     return;
   }
   await SecureStore.deleteItemAsync(TOKEN_KEY);

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { User, AuthResponse, OnboardingParams } from '../types/auth';
 import { apiRequest, setApiAuthToken } from '../api/client';
 import { saveAuthToken, getAuthToken, removeAuthToken } from '../utils/storage';
@@ -23,89 +23,94 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Rehydrate session on initial mount
   useEffect(() => {
+    let active = true;
     async function loadStoredAuth() {
       try {
         const storedToken = await getAuthToken();
         if (storedToken) {
           setApiAuthToken(storedToken);
-          setToken(storedToken);
           const data = await apiRequest<{ user: User }>('/api/auth/me');
-          setUser(data.user);
+          if (active) {
+            setToken(storedToken);
+            setUser(data.user);
+          }
         }
-      } catch (err) {
-        // Stale or invalid token
-        await removeAuthToken();
+      } catch (error) {
         setApiAuthToken(null);
-        setToken(null);
-        setUser(null);
+        if (isInvalidSession(error)) await removeAuthToken().catch(() => undefined);
+        if (active) {
+          setToken(null);
+          setUser(null);
+        }
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     }
     loadStoredAuth();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  async function handleAuthSuccess(authRes: AuthResponse) {
-    setApiAuthToken(authRes.token);
+  const handleAuthSuccess = useCallback(async (authRes: AuthResponse) => {
     await saveAuthToken(authRes.token);
+    setApiAuthToken(authRes.token);
     setToken(authRes.token);
     setUser(authRes.user);
-  }
+  }, []);
 
-  async function login(email: string, pass: string) {
+  const login = useCallback(async (email: string, pass: string) => {
     const res = await apiRequest<AuthResponse>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password: pass })
     });
     await handleAuthSuccess(res);
-  }
+  }, [handleAuthSuccess]);
 
-  async function register(name: string, email: string, pass: string) {
+  const register = useCallback(async (name: string, email: string, pass: string) => {
     const res = await apiRequest<AuthResponse>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password: pass })
     });
     await handleAuthSuccess(res);
-  }
+  }, [handleAuthSuccess]);
 
-  async function loginWithGoogle(idToken: string) {
+  const loginWithGoogle = useCallback(async (idToken: string) => {
     const res = await apiRequest<AuthResponse>('/api/auth/google', {
       method: 'POST',
       body: JSON.stringify({ idToken })
     });
     await handleAuthSuccess(res);
-  }
+  }, [handleAuthSuccess]);
 
-  async function completeOnboarding(params: OnboardingParams) {
+  const completeOnboarding = useCallback(async (params: OnboardingParams) => {
     const res = await apiRequest<{ user: User }>('/api/auth/onboarding', {
       method: 'POST',
       body: JSON.stringify(params)
     });
     setUser(res.user);
-  }
+  }, []);
 
-  async function logout() {
-    await removeAuthToken();
+  const logout = useCallback(async () => {
     setApiAuthToken(null);
     setToken(null);
     setUser(null);
-  }
+    await removeAuthToken();
+  }, []);
+
+  const value = useMemo(() => ({
+    user,
+    token,
+    isLoading,
+    login,
+    register,
+    loginWithGoogle,
+    completeOnboarding,
+    logout
+  }), [user, token, isLoading, login, register, loginWithGoogle, completeOnboarding, logout]);
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        isLoading,
-        login,
-        register,
-        loginWithGoogle,
-        completeOnboarding,
-        logout
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
 }
 
@@ -115,4 +120,9 @@ export function useAuth() {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
+}
+
+function isInvalidSession(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'status' in error &&
+    (error.status === 401 || error.status === 404);
 }

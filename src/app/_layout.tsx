@@ -1,18 +1,50 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View, useColorScheme } from 'react-native';
+import 'react-native-reanimated';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { AuthProvider, useAuth } from '@/context/auth-context';
 
-SplashScreen.preventAutoHideAsync();
+function Navigation() {
+  const { user, token, isLoading } = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    if (isLoading) return;
+    const inAuth = segments[0] === '(auth)';
+    const currentAuthRoute = segments[1];
+    if (!token || !user) {
+      if (!inAuth || currentAuthRoute === 'onboarding') router.replace('/(auth)/login');
+    } else if (!user.onboarding_completed) {
+      if (!inAuth || currentAuthRoute !== 'onboarding') router.replace('/(auth)/onboarding');
+    } else if (inAuth) {
+      router.replace('/(tabs)');
+    }
+  }, [isLoading, token, user, segments, router]);
+
+  if (isLoading) {
+    return <View style={styles.loading}><ActivityIndicator size="large" color="#6D5CE7" /></View>;
+  }
+
+  return <Stack screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="index" />
+    <Stack.Screen name="(auth)" />
+    <Stack.Screen name="(tabs)" />
+  </Stack>;
+}
+
+export default function RootLayout() {
+  const scheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <AuthProvider>
+        <Navigation />
+      </AuthProvider>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({ loading: { flex: 1, backgroundColor: '#F8F9FC', alignItems: 'center', justifyContent: 'center' } });

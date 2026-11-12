@@ -8,6 +8,9 @@ export function setApiAuthToken(token: string | null) {
 }
 
 export function getApiBaseUrl(): string {
+  const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (configuredUrl) return configuredUrl.replace(/\/$/, '');
+
   if (Platform.OS === 'web') {
     return 'http://localhost:4000';
   }
@@ -15,8 +18,9 @@ export function getApiBaseUrl(): string {
   // Resolve hostUri in Expo development
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
-    const ip = hostUri.split(':')[0];
-    return `http://${ip}:4000`;
+    const ipv6Host = hostUri.match(/^\[([^\]]+)\]/)?.[1];
+    const host = ipv6Host ? `[${ipv6Host}]` : hostUri.split(':')[0];
+    return `http://${host}:4000`;
   }
 
   // Android emulator fallback
@@ -31,13 +35,11 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {})
-  };
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
 
   if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
+    headers.set('Authorization', `Bearer ${authToken}`);
   }
 
   const response = await fetch(url, {
@@ -45,11 +47,13 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
     headers
   });
 
-  const data = await response.json().catch(() => ({}));
+  const data: unknown = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const errorMsg = data.error || `HTTP error ${response.status}`;
-    const error: any = new Error(errorMsg);
+    const message = typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
+      ? data.error
+      : `Request failed (${response.status})`;
+    const error = new Error(message) as Error & { status: number; data: unknown };
     error.status = response.status;
     error.data = data;
     throw error;

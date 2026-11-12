@@ -75,6 +75,7 @@ describe('Google Auth & Onboarding', () => {
           getPayload: () => ({
             sub: 'google-sub-12345',
             email: 'newrunner@google.com',
+            email_verified: true,
             name: 'New Google Runner',
             picture: 'https://example.com/avatar.png'
           })
@@ -103,6 +104,7 @@ describe('Google Auth & Onboarding', () => {
           getPayload: () => ({
             sub: 'google-sub-runner2',
             email: 'runner2@example.com',
+            email_verified: true,
             name: 'Runner Two',
             picture: 'https://example.com/runner2.png'
           })
@@ -133,7 +135,7 @@ describe('Google Auth & Onboarding', () => {
       .send({ idToken: 'token-no-email' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Google token did not contain email');
+    expect(res.body.error).toBe('Google token must contain a verified email address');
   });
 
   it('rejects POST /api/auth/google when token is invalid', async () => {

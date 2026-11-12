@@ -12,13 +12,19 @@ export async function getDb(): Promise<PGlite> {
   return db;
 }
 
-export async function query(sql: string, params: any[] = []): Promise<any> {
+export async function query<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
   const client = await getDb();
-  return client.query(sql, params);
+  return client.query<T>(sql, params);
 }
 
 export async function initDb(): Promise<void> {
-  const schemaPath = path.join(__dirname, 'schema.sql');
+  const candidates = [
+    path.resolve(process.cwd(), 'src/db/schema.sql'),
+    path.resolve(__dirname, 'schema.sql'),
+    path.resolve(__dirname, '../../src/db/schema.sql'),
+  ];
+  const schemaPath = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!schemaPath) throw new Error('Could not find server/src/db/schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   const client = await getDb();
   await client.exec(schemaSql);
