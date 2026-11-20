@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View, useColorScheme } from 'react-nativ
 import 'react-native-reanimated';
 
 import { AuthProvider, useAuth } from '@/context/auth-context';
+import { ModeProvider } from '@/context/mode-context';
 
 function Navigation() {
   const { user, token, isLoading } = useAuth();
@@ -25,14 +26,17 @@ function Navigation() {
   }, [isLoading, token, user, segments, router]);
 
   if (isLoading) {
-    return <View style={styles.loading}><ActivityIndicator size="large" color="#6D5CE7" /></View>;
+    return <View style={styles.loading}><ActivityIndicator size="large" color="#10B981" /></View>;
   }
 
-  return <Stack screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="index" />
-    <Stack.Screen name="(auth)" />
-    <Stack.Screen name="(tabs)" />
-  </Stack>;
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="(auth)" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="chat/[id]" options={{ presentation: 'card', headerShown: false }} />
+    </Stack>
+  );
 }
 
 export default function RootLayout() {
@@ -40,7 +44,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AuthProvider>
-        <Navigation />
+        <ModeProvider>
+          <Navigation />
+        </ModeProvider>
       </AuthProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>

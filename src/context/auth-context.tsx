@@ -11,6 +11,7 @@ interface AuthContextType {
   register: (name: string, email: string, pass: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
   completeOnboarding: (params: OnboardingParams) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -91,6 +92,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await apiRequest<{ user: User }>('/api/auth/me');
+      setUser(data.user);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     setApiAuthToken(null);
     setToken(null);
@@ -106,8 +116,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     register,
     loginWithGoogle,
     completeOnboarding,
+    refreshUser,
     logout
-  }), [user, token, isLoading, login, register, loginWithGoogle, completeOnboarding, logout]);
+  }), [user, token, isLoading, login, register, loginWithGoogle, completeOnboarding, refreshUser, logout]);
 
   return (
     <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

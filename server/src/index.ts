@@ -3,6 +3,7 @@ dotenv.config();
 
 import { createApp } from './app';
 import { initDb } from './db';
+import { seedInitialData } from './db/seeds';
 import { assertAuthConfig } from './services/auth.service';
 
 const PORT = Number(process.env.PORT) || 4000;
@@ -10,6 +11,7 @@ const PORT = Number(process.env.PORT) || 4000;
 async function start() {
   assertAuthConfig();
   await initDb();
+  await seedInitialData();
   const app = createApp();
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[RunMate Server] Listening on http://0.0.0.0:${PORT}`);

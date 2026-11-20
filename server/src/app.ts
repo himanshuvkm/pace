@@ -1,6 +1,11 @@
 import express from 'express';
 import cors from 'cors';
 import { authRouter } from './routes/auth.routes';
+import { runnersRouter } from './routes/runners.routes';
+import { invitesRouter } from './routes/invites.routes';
+import { chatsRouter } from './routes/chats.routes';
+import { routesRouter } from './routes/routes.routes';
+import { usersRouter } from './routes/users.routes';
 
 export function createApp() {
   const app = express();
@@ -12,6 +17,11 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/runners', runnersRouter);
+  app.use('/api/invites', invitesRouter);
+  app.use('/api/chats', chatsRouter);
+  app.use('/api/routes', routesRouter);
+  app.use('/api/users', usersRouter);
 
   return app;
 }

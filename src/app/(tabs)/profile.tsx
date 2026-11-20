@@ -1,0 +1,299 @@
+import React, { useState } from 'react';
+import { Image } from 'expo-image';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useAuth } from '@/context/auth-context';
+import { useRunMode } from '@/context/mode-context';
+import { apiClient } from '@/api/client';
+import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
+
+export default function ProfileScreen() {
+  const { user, logout, refreshUser } = useAuth();
+  const { theme } = useRunMode();
+
+  const [emergencyPhone, setEmergencyPhone] = useState(user?.emergency_contact || '+919876543210');
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactSaved, setContactSaved] = useState(false);
+  const [beaconModalVisible, setBeaconModalVisible] = useState(false);
+
+  const modeDisplay =
+    user?.mode_preference === 'pace_partner'
+      ? '⚡ Athletic Pace Partner'
+      : user?.mode_preference === 'running_date'
+      ? '❤️ Social Running Date'
+      : '⚡❤️ Dual Mode (Athletic & Social)';
+
+  const handleSaveEmergencyContact = async () => {
+    setSavingContact(true);
+    setContactSaved(false);
+    try {
+      await apiClient('/api/users/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ emergency_contact: emergencyPhone }),
+      });
+      await refreshUser();
+      setContactSaved(true);
+      setTimeout(() => setContactSaved(false), 3000);
+    } catch {
+      // Handle error
+    } finally {
+      setSavingContact(false);
+    }
+  };
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Text style={[styles.kicker, { color: theme.primary }]}>YOUR ATHLETIC PASSPORT</Text>
+
+      {/* Main Profile Card */}
+      <View style={styles.card}>
+        <View style={styles.profileHeader}>
+          {user?.avatar_url ? (
+            <Image source={{ uri: user.avatar_url }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatarFallback, { backgroundColor: theme.light }]}>
+              <Text style={[styles.initial, { color: theme.primary }]}>
+                {user?.name?.[0]?.toUpperCase() ?? 'P'}
+              </Text>
+            </View>
+          )}
+          <View style={styles.profileCopy}>
+            <Text style={styles.name}>{user?.name ?? 'Runner'}</Text>
+            <Text style={styles.email}>{user?.email}</Text>
+            <Text style={styles.streakText}>🔥 {user?.streak_count || 1}-day active streak</Text>
+          </View>
+        </View>
+
+        <View style={[styles.modeBadge, { backgroundColor: theme.light, borderColor: theme.primary }]}>
+          <Text style={[styles.modeBadgeText, { color: theme.primary }]}>{modeDisplay}</Text>
+        </View>
+
+        {/* Stats Grid */}
+        <View style={styles.stats}>
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>PACE</Text>
+            <Text style={styles.statValue}>{user?.pace_min_per_km ?? '5.30'} min/km</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>DISTANCE</Text>
+            <Text style={styles.statValue}>{user?.preferred_distance_km ?? '5.0'} km</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>SLOT</Text>
+            <Text style={styles.statValue}>{user?.preferred_time_slot ?? 'morning'}</Text>
+          </View>
+        </View>
+
+        {/* Vibes List */}
+        {user?.running_vibe?.length ? (
+          <View style={styles.vibes}>
+            <Text style={styles.sectionLabel}>YOUR RUN VIBES</Text>
+            <View style={styles.vibeChips}>
+              {user.running_vibe.map((v, i) => (
+                <View key={i} style={styles.vibeChip}>
+                  <Text style={styles.vibeChipText}>{v}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Safety Beacon Section */}
+      <View style={styles.safetyCard}>
+        <View style={styles.safetyHeader}>
+          <Text style={styles.safetyIcon}>🚨</Text>
+          <View style={styles.safetyCopy}>
+            <Text style={styles.safetyTitle}>Safety Beacon & Emergency Dispatch</Text>
+            <Text style={styles.safetySubtitle}>
+              When meeting a run partner, a 1-tap dispatch sends your rendezvous coordinates, route, and partner credentials to this contact.
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.contactInputRow}>
+          <TextInput
+            style={styles.contactInput}
+            value={emergencyPhone}
+            onChangeText={setEmergencyPhone}
+            placeholder="Emergency contact phone..."
+            placeholderTextColor="#94A3B8"
+            keyboardType="phone-pad"
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleSaveEmergencyContact}
+            disabled={savingContact}
+            style={[styles.saveContactBtn, { backgroundColor: theme.primary }]}>
+            {savingContact ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <Text style={styles.saveContactText}>Save</Text>
+            )}
+          </Pressable>
+        </View>
+        {contactSaved ? (
+          <Text style={styles.contactSavedText}>✓ Emergency contact saved!</Text>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setBeaconModalVisible(true)}
+          style={({ pressed }) => [styles.testBeaconBtn, pressed && styles.pressed]}>
+          <Text style={styles.testBeaconText}>🚨 Test Safety Beacon Preview</Text>
+        </Pressable>
+      </View>
+
+      {/* Sign Out Action */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          void logout();
+        }}
+        style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+        <Text style={styles.signOutText}>Sign Out of RunMate</Text>
+      </Pressable>
+
+      {/* Test Beacon Modal */}
+      <SafetyBeaconModal
+        visible={beaconModalVisible}
+        onClose={() => setBeaconModalVisible(false)}
+        partnerName="Test Partner"
+        meetingSpot="Gate 2, Nehru Park"
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#F8FAFC' },
+  content: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 16, paddingTop: 20, paddingBottom: 80 },
+  kicker: { fontSize: 11, fontWeight: '800', letterSpacing: 2, marginBottom: 12 },
+  card: { borderRadius: 20, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', padding: 20 },
+  profileHeader: { flexDirection: 'row', alignItems: 'center' },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#E2E8F0' },
+  avatarFallback: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 26, fontWeight: '800' },
+  profileCopy: { flex: 1, marginLeft: 14 },
+  name: { color: '#0F172A', fontSize: 20, fontWeight: '900' },
+  email: { color: '#64748B', fontSize: 13, marginTop: 2 },
+  streakText: { color: '#D97706', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  modeBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginTop: 16,
+  },
+  modeBadgeText: { fontWeight: '700', fontSize: 12 },
+  stats: {
+    flexDirection: 'row',
+    paddingVertical: 14,
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+  },
+  stat: { flex: 1, alignItems: 'center' },
+  statLabel: { color: '#94A3B8', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  statValue: { color: '#0F172A', fontSize: 14, fontWeight: '700', marginTop: 4 },
+  statDivider: { width: 1, height: 24, backgroundColor: '#E2E8F0' },
+  vibes: { marginTop: 16 },
+  sectionLabel: { color: '#94A3B8', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  vibeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  vibeChip: { backgroundColor: '#F1F5F9', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
+  vibeChipText: { color: '#475569', fontSize: 12, fontWeight: '600' },
+
+  safetyCard: {
+    marginTop: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    backgroundColor: '#FFF5F5',
+    padding: 18,
+  },
+  safetyHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  safetyIcon: {
+    fontSize: 24,
+    marginRight: 12,
+    marginTop: 2,
+  },
+  safetyCopy: {
+    flex: 1,
+  },
+  safetyTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#991B1B',
+  },
+  safetySubtitle: {
+    fontSize: 12,
+    color: '#7F1D1D',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  contactInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  contactInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  saveContactBtn: {
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  saveContactText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  contactSavedText: {
+    color: '#059669',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  testBeaconBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  testBeaconText: {
+    color: '#DC2626',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  signOut: { alignItems: 'center', padding: 16, marginTop: 14 },
+  signOutText: { color: '#EF4444', fontWeight: '700', fontSize: 14 },
+  pressed: { opacity: 0.7 },
+});

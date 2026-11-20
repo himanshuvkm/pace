@@ -1,0 +1,18 @@
+export interface Runner {
+  id: string;
+  name: string;
+  email?: string;
+  avatar_url: string | null;
+  bio: string;
+  gender: string;
+  mode_preference: 'pace_partner' | 'running_date' | 'both';
+  pace_min_per_km: number;
+  preferred_distance_km: number;
+  preferred_time_slot: string;
+  running_vibe: string[];
+  streak_count: number;
+  last_lat: number;
+  last_lng: number;
+  distance_km: number;
+  match_score: number;
+}
