@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Location from 'expo-location';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
@@ -23,12 +24,42 @@ export default function ProfileScreen() {
   const [contactSaved, setContactSaved] = useState(false);
   const [beaconModalVisible, setBeaconModalVisible] = useState(false);
 
+  const [syncingLocation, setSyncingLocation] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<string | null>(null);
+
   const modeDisplay =
     user?.mode_preference === 'pace_partner'
       ? '⚡ Athletic Pace Partner'
       : user?.mode_preference === 'running_date'
       ? '❤️ Social Running Date'
       : '⚡❤️ Dual Mode (Athletic & Social)';
+
+  const handleSyncLocation = async () => {
+    setSyncingLocation(true);
+    setLocationStatus(null);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLocationStatus('Location permission denied');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      await apiClient('/api/users/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          last_lat: pos.coords.latitude,
+          last_lng: pos.coords.longitude,
+        }),
+      });
+      await refreshUser();
+      setLocationStatus('✓ GPS coordinates updated!');
+      setTimeout(() => setLocationStatus(null), 3000);
+    } catch (err: any) {
+      setLocationStatus(err?.message || 'Sync failed');
+    } finally {
+      setSyncingLocation(false);
+    }
+  };
 
   const handleSaveEmergencyContact = async () => {
     setSavingContact(true);
@@ -105,6 +136,34 @@ export default function ProfileScreen() {
               ))}
             </View>
           </View>
+        ) : null}
+      </View>
+
+      {/* Live Geolocation Card */}
+      <View style={styles.card}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionLabel}>RUNNER GEOLOCATION</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleSyncLocation}
+            disabled={syncingLocation}
+            style={[styles.syncGpsBtn, { borderColor: theme.primary }]}>
+            {syncingLocation ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : (
+              <Text style={[styles.syncGpsText, { color: theme.primary }]}>🛰️ Sync GPS</Text>
+            )}
+          </Pressable>
+        </View>
+        <Text style={styles.geoCoordsText}>
+          📍 Coordinates: {user?.last_lat ? Number(user.last_lat).toFixed(4) : '28.6139'}° N,{' '}
+          {user?.last_lng ? Number(user.last_lng).toFixed(4) : '77.2090'}° E
+        </Text>
+        <Text style={styles.geoHelpText}>
+          Your location determines which pace partners and running dates appear within your hyper-local search radius.
+        </Text>
+        {locationStatus ? (
+          <Text style={[styles.contactSavedText, { marginTop: 6 }]}>{locationStatus}</Text>
         ) : null}
       </View>
 
@@ -296,4 +355,31 @@ const styles = StyleSheet.create({
   signOut: { alignItems: 'center', padding: 16, marginTop: 14 },
   signOutText: { color: '#EF4444', fontWeight: '700', fontSize: 14 },
   pressed: { opacity: 0.7 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  syncGpsBtn: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  syncGpsText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  geoCoordsText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 4,
+  },
+  geoHelpText: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 16,
+  },
 });

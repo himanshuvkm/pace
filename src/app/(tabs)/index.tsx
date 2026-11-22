@@ -15,15 +15,27 @@ import { ModeToggle } from '@/components/mode-toggle';
 import { RunnerCard } from '@/components/runner-card';
 import { RadarView } from '@/components/radar-view';
 import { SendInviteModal } from '@/components/send-invite-modal';
+import { useUserLocation } from '@/hooks/use-user-location';
+import { MapSearchBar } from '@/components/map-search-bar';
+import { NativeMapView } from '@/components/native-map-view';
 
 export default function DiscoverScreen() {
   const { mode, theme } = useRunMode();
+  const {
+    coords,
+    addressName,
+    isGpsActive,
+    loading: locationLoading,
+    refreshLocation,
+    setManualLocation,
+    searchLocation,
+  } = useUserLocation();
 
   const [runners, setRunners] = useState<Runner[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [radiusKm, setRadiusKm] = useState(10);
-  const [viewMode, setViewMode] = useState<'feed' | 'radar'>('feed');
+  const [viewMode, setViewMode] = useState<'map' | 'feed' | 'radar'>('map');
 
   const [selectedRunner, setSelectedRunner] = useState<Runner | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -32,7 +44,7 @@ export default function DiscoverScreen() {
   const fetchRunners = useCallback(async () => {
     try {
       const res = await apiClient<{ runners: Runner[] }>(
-        `/api/runners?mode=${mode}&radius=${radiusKm}`
+        `/api/runners?mode=${mode}&radius=${radiusKm}&lat=${coords.lat}&lng=${coords.lng}`
       );
       setRunners(res.runners || []);
     } catch {
@@ -41,14 +53,14 @@ export default function DiscoverScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [mode, radiusKm]);
+  }, [mode, radiusKm, coords.lat, coords.lng]);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         const res = await apiClient<{ runners: Runner[] }>(
-          `/api/runners?mode=${mode}&radius=${radiusKm}`
+          `/api/runners?mode=${mode}&radius=${radiusKm}&lat=${coords.lat}&lng=${coords.lng}`
         );
         if (!cancelled) setRunners(res.runners || []);
       } catch {
@@ -61,7 +73,7 @@ export default function DiscoverScreen() {
     return () => {
       cancelled = true;
     };
-  }, [mode, radiusKm]);
+  }, [mode, radiusKm, coords.lat, coords.lng]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -78,6 +90,10 @@ export default function DiscoverScreen() {
     setTimeout(() => setSuccessBanner(null), 4000);
   };
 
+  const handleSelectPreset = (lat: number, lng: number, name: string) => {
+    setManualLocation(lat, lng, name);
+  };
+
   return (
     <View style={styles.container}>
       {/* Top Header */}
@@ -90,13 +106,14 @@ export default function DiscoverScreen() {
         {/* Dual Mode Switch */}
         <ModeToggle />
 
-        {/* Controls: Radius Filter & Feed/Radar Switch */}
+        {/* Controls: Radius Filter & Feed / Map / Radar Switch */}
         <View style={styles.controlsRow}>
           {/* Radius Selector */}
           <View style={styles.radiusPills}>
             {[3, 5, 10].map((r) => (
               <Pressable
                 key={r}
+                accessibilityRole="button"
                 onPress={() => setRadiusKm(r)}
                 style={[
                   styles.radiusPill,
@@ -112,6 +129,15 @@ export default function DiscoverScreen() {
           {/* View Toggle */}
           <View style={styles.viewToggle}>
             <Pressable
+              accessibilityRole="button"
+              onPress={() => setViewMode('map')}
+              style={[styles.toggleBtn, viewMode === 'map' && styles.toggleBtnActive]}>
+              <Text style={[styles.toggleBtnText, viewMode === 'map' && styles.toggleTextActive]}>
+                🗺️ Map
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => setViewMode('feed')}
               style={[styles.toggleBtn, viewMode === 'feed' && styles.toggleBtnActive]}>
               <Text style={[styles.toggleBtnText, viewMode === 'feed' && styles.toggleTextActive]}>
@@ -119,6 +145,7 @@ export default function DiscoverScreen() {
               </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               onPress={() => setViewMode('radar')}
               style={[styles.toggleBtn, viewMode === 'radar' && styles.toggleBtnActive]}>
               <Text style={[styles.toggleBtnText, viewMode === 'radar' && styles.toggleTextActive]}>
@@ -128,6 +155,16 @@ export default function DiscoverScreen() {
           </View>
         </View>
       </View>
+
+      {/* Geocoding Search & GPS Bar */}
+      <MapSearchBar
+        onSearch={searchLocation}
+        onSelectPreset={handleSelectPreset}
+        onRecenterGps={refreshLocation}
+        currentAddress={addressName}
+        isGpsActive={isGpsActive}
+        loading={locationLoading}
+      />
 
       {/* Success Notification Banner */}
       {successBanner ? (
@@ -142,10 +179,25 @@ export default function DiscoverScreen() {
           <ActivityIndicator size="large" color={theme.primary} />
           <Text style={styles.loaderText}>Scanning runners within {radiusKm} km...</Text>
         </View>
+      ) : viewMode === 'map' ? (
+        <View style={styles.mapWrapper}>
+          <NativeMapView
+            userLat={coords.lat}
+            userLng={coords.lng}
+            radiusKm={radiusKm}
+            runners={runners}
+            onLocationChange={(lat, lng) => setManualLocation(lat, lng)}
+            onInvite={handleOpenInvite}
+            addressName={addressName}
+            isGpsActive={isGpsActive}
+          />
+        </View>
       ) : viewMode === 'radar' ? (
         <View style={styles.radarWrapper}>
           <RadarView
             runners={runners}
+            userLat={coords.lat}
+            userLng={coords.lng}
             radiusKm={radiusKm}
             onInvite={handleOpenInvite}
           />
@@ -171,7 +223,7 @@ export default function DiscoverScreen() {
               <Text style={styles.emptyIcon}>🏃‍♂️</Text>
               <Text style={styles.emptyTitle}>No runners found nearby</Text>
               <Text style={styles.emptySubtitle}>
-                Try expanding your search radius to 10 km or switching between Athletic and Social modes.
+                Try expanding your search radius to 10 km, moving your search pin, or switching between Athletic and Social modes.
               </Text>
             </View>
           }
@@ -182,6 +234,8 @@ export default function DiscoverScreen() {
       <SendInviteModal
         visible={modalVisible}
         runner={selectedRunner}
+        initialMeetingSpot={addressName}
+        initialDistanceKm={selectedRunner?.preferred_distance_km || 5.0}
         onClose={() => setModalVisible(false)}
         onSuccess={handleInviteSuccess}
       />
@@ -246,10 +300,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     borderRadius: 12,
     padding: 2,
+    gap: 2,
   },
   toggleBtn: {
     paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: 10,
   },
   toggleBtnActive: {
@@ -261,7 +316,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   toggleBtnText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: '#64748B',
   },
@@ -290,6 +345,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#64748B',
   },
+  mapWrapper: {
+    flex: 1,
+  },
   radarWrapper: {
     flex: 1,
     paddingHorizontal: 16,
@@ -315,7 +373,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     color: '#0F172A',
-    marginTop: 12,
   },
   emptySubtitle: {
     fontSize: 14,
