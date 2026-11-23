@@ -46,6 +46,13 @@
         {
           "locationAlwaysAndWhenInUsePermission": "RunMate uses your location to discover pace partners and running dates within your local radius."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#10B981"
+        }
       ]
     ],
     "experiments": {

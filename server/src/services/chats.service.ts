@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { query } from '../db';
+import { sendPushNotification } from './notifications.service';
 
 export interface ChatMessage {
   id: string;
@@ -26,7 +27,7 @@ export async function getChatMessages(userId: string, inviteId: string): Promise
     throw error;
   }
 
-  if (invite.status !== 'accepted' && invite.status !== 'completed') {
+  if (invite.status !== 'accepted' && invite.status !== 'arrived_at_spot' && invite.status !== 'completed') {
     const error = new Error('Chat unlocks only after the run invite has been accepted');
     (error as any).status = 400;
     throw error;
@@ -71,7 +72,7 @@ export async function sendChatMessage(
     throw error;
   }
 
-  if (invite.status !== 'accepted') {
+  if (invite.status !== 'accepted' && invite.status !== 'arrived_at_spot') {
     const error = new Error('Chat is only available for accepted invites');
     (error as any).status = 400;
     throw error;
@@ -90,9 +91,19 @@ export async function sendChatMessage(
     [userId]
   );
 
+  const senderName = senderRes.rows[0]?.name || 'Runner';
+  const otherUserId = invite.sender_id === userId ? invite.receiver_id : invite.sender_id;
+
+  // Send push notification to the chat partner
+  void sendPushNotification(otherUserId, {
+    title: senderName,
+    body: trimmed,
+    data: { type: 'chat_message', inviteId },
+  });
+
   return {
     ...insertRes.rows[0],
-    sender_name: senderRes.rows[0]?.name,
+    sender_name: senderName,
     sender_avatar: senderRes.rows[0]?.avatar_url,
   };
 }

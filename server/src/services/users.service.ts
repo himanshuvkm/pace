@@ -89,6 +89,22 @@ export async function updateUserProfile(
   };
 }
 
+export async function updateUserPushToken(userId: string, pushToken: string) {
+  const res = await query<any>(
+    `UPDATE users
+     SET push_token = $1, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $2
+     RETURNING id, name, email, push_token`,
+    [pushToken, userId]
+  );
+  if (res.rows.length === 0) {
+    const error = new Error('User not found');
+    (error as any).status = 404;
+    throw error;
+  }
+  return res.rows[0];
+}
+
 export async function getPublicRunnerProfile(id: string) {
   const res = await query<any>(
     `SELECT id, name, avatar_url, bio, gender, mode_preference,

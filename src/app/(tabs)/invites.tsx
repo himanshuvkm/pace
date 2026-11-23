@@ -11,17 +11,35 @@ import {
 import { useRouter } from 'expo-router';
 import { RendezvousContract } from '@/types/invite';
 import { useRunMode } from '@/context/mode-context';
+import { useAuth } from '@/context/auth-context';
+import { useUserLocation } from '@/hooks/use-user-location';
 import { apiClient } from '@/api/client';
 import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
 
+function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371e3; // meters
+  const phi1 = (lat1 * Math.PI) / 180;
+  const phi2 = (lat2 * Math.PI) / 180;
+  const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
+  const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+    Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c);
+}
+
 export default function InvitesScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { theme } = useRunMode();
+  const { coords, isGpsActive } = useUserLocation();
 
   const [invites, setInvites] = useState<RendezvousContract[]>([]);
   const [filter, setFilter] = useState<'incoming' | 'outgoing'>('incoming');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [checkingInId, setCheckingInId] = useState<string | null>(null);
 
   const [activeBeaconInvite, setActiveBeaconInvite] = useState<RendezvousContract | null>(null);
 
@@ -64,7 +82,10 @@ export default function InvitesScreen() {
     fetchInvites();
   };
 
-  const handleUpdateStatus = async (inviteId: string, status: 'accepted' | 'declined' | 'completed') => {
+  const handleUpdateStatus = async (
+    inviteId: string,
+    status: 'accepted' | 'declined' | 'completed' | 'arrived_at_spot'
+  ) => {
     try {
       await apiClient(`/api/invites/${inviteId}/status`, {
         method: 'PATCH',
@@ -76,10 +97,26 @@ export default function InvitesScreen() {
     }
   };
 
+  const handleArrivalCheckIn = async (inviteId: string) => {
+    setCheckingInId(inviteId);
+    try {
+      await apiClient(`/api/invites/${inviteId}/arrive`, {
+        method: 'POST',
+      });
+      fetchInvites();
+    } catch {
+      // Handle error gracefully
+    } finally {
+      setCheckingInId(null);
+    }
+  };
+
   const getStatusBadge = (status: RendezvousContract['status']) => {
     switch (status) {
       case 'accepted':
         return { label: 'ACCEPTED', bg: '#ECFDF5', text: '#059669', border: '#10B981' };
+      case 'arrived_at_spot':
+        return { label: 'ARRIVED AT SPOT', bg: '#EFF6FF', text: '#2563EB', border: '#3B82F6' };
       case 'declined':
         return { label: 'DECLINED', bg: '#F1F5F9', text: '#64748B', border: '#CBD5E1' };
       case 'completed':
@@ -136,10 +173,24 @@ export default function InvitesScreen() {
             />
           }
           renderItem={({ item }) => {
-            const partner = filter === 'incoming' ? item.sender : item.receiver;
+            const isSender = item.sender_id === user?.id;
+            const partner = isSender ? item.receiver : item.sender;
             const statusStyle = getStatusBadge(item.status);
             const isAccepted = item.status === 'accepted';
+            const isArrived = item.status === 'arrived_at_spot';
+            const isActiveRun = isAccepted || isArrived;
             const isPending = item.status === 'pending';
+
+            const myArrival = isSender ? item.sender_arrived : item.receiver_arrived;
+            const partnerArrival = isSender ? item.receiver_arrived : item.sender_arrived;
+
+            const distMeters = getDistanceMeters(
+              coords.lat,
+              coords.lng,
+              item.meeting_lat,
+              item.meeting_lng
+            );
+            const inGeofence = distMeters <= 100;
 
             return (
               <View style={styles.contractCard}>
@@ -187,6 +238,53 @@ export default function InvitesScreen() {
                   ) : null}
                 </View>
 
+                {/* GPS Geofence Check-In & Arrival Banner */}
+                {isActiveRun ? (
+                  <View style={styles.geofenceBox}>
+                    <View style={styles.geofenceHeader}>
+                      <Text style={styles.geofenceTitle}>
+                        {inGeofence ? '🎯 WITHIN 100M GEOFENCE' : '📍 MEETING SPOT PROXIMITY'}
+                      </Text>
+                      <Text style={styles.geofenceDist}>
+                        {isGpsActive ? (distMeters < 1000 ? `${distMeters} m away` : `${(distMeters / 1000).toFixed(1)} km away`) : 'GPS Inactive'}
+                      </Text>
+                    </View>
+
+                    {/* Partner Arrival Alert */}
+                    {partnerArrival ? (
+                      <View style={styles.partnerArrivedBadge}>
+                        <Text style={styles.partnerArrivedText}>
+                          🎉 {partner?.name || 'Partner'} has arrived at the spot!
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {/* Check-In CTA */}
+                    {myArrival ? (
+                      <View style={styles.alreadyArrivedChip}>
+                        <Text style={styles.alreadyArrivedText}>✓ You are checked in at the spot</Text>
+                      </View>
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => handleArrivalCheckIn(item.id)}
+                        disabled={checkingInId === item.id}
+                        style={[
+                          styles.checkInBtn,
+                          inGeofence && { backgroundColor: theme.primary },
+                        ]}>
+                        {checkingInId === item.id ? (
+                          <ActivityIndicator color="#FFFFFF" size="small" />
+                        ) : (
+                          <Text style={[styles.checkInBtnText, inGeofence && styles.checkInBtnTextActive]}>
+                            {inGeofence ? '✓ Check In (In Geofence)' : "📍 I've Arrived at the Spot"}
+                          </Text>
+                        )}
+                      </Pressable>
+                    )}
+                  </View>
+                ) : null}
+
                 {/* Interactive Action Buttons */}
                 {filter === 'incoming' && isPending ? (
                   <View style={styles.actionsRow}>
@@ -205,7 +303,7 @@ export default function InvitesScreen() {
                   </View>
                 ) : null}
 
-                {isAccepted ? (
+                {isActiveRun ? (
                   <View style={styles.acceptedActions}>
                     <Pressable
                       accessibilityRole="button"
@@ -373,7 +471,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderRadius: 12,
     padding: 12,
-    marginVertical: 12,
+    marginTop: 12,
+    marginBottom: 8,
     gap: 8,
   },
   detailRow: {
@@ -389,6 +488,68 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#334155',
     flex: 1,
+  },
+  geofenceBox: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
+  },
+  geofenceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  geofenceTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#166534',
+    letterSpacing: 0.8,
+  },
+  geofenceDist: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  partnerArrivedBadge: {
+    backgroundColor: '#DCFCE7',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  partnerArrivedText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#15803D',
+    textAlign: 'center',
+  },
+  alreadyArrivedChip: {
+    backgroundColor: '#E2E8F0',
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  alreadyArrivedText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  checkInBtn: {
+    backgroundColor: '#0F172A',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  checkInBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  checkInBtnTextActive: {
+    color: '#FFFFFF',
   },
   actionsRow: {
     flexDirection: 'row',

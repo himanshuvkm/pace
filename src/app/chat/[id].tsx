@@ -37,9 +37,31 @@ export default function ChatScreen() {
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
   const [beaconVisible, setBeaconVisible] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
+
+  const isSender = invite?.sender_id === user?.id;
+  const myArrival = isSender ? invite?.sender_arrived : invite?.receiver_arrived;
+  const partnerArrival = isSender ? invite?.receiver_arrived : invite?.sender_arrived;
+
+  const handleArrivalCheckIn = async () => {
+    if (!id || checkingIn) return;
+    setCheckingIn(true);
+    try {
+      await apiClient(`/api/invites/${id}/arrive`, { method: 'POST' });
+      const invitesRes = await apiClient<{ invites: RendezvousContract[] }>(
+        '/api/invites?filter=all'
+      );
+      const currentInvite = invitesRes.invites.find((i) => i.id === id) || null;
+      setInvite(currentInvite);
+    } catch {
+      // ignore
+    } finally {
+      setCheckingIn(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +166,31 @@ export default function ChatScreen() {
           {invite.post_run_plan ? (
             <Text style={styles.bannerPostPlan}>☕ {invite.post_run_plan}</Text>
           ) : null}
+
+          {/* Arrival Status & Check-In Row */}
+          <View style={styles.arrivalStatusRow}>
+            {partnerArrival ? (
+              <Text style={styles.partnerArrivalText}>
+                🎉 {partner?.name} has arrived at the spot!
+              </Text>
+            ) : null}
+
+            {myArrival ? (
+              <Text style={styles.checkedInBadge}>✓ You checked in at spot</Text>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleArrivalCheckIn}
+                disabled={checkingIn}
+                style={[styles.inlineCheckInBtn, { backgroundColor: theme.primary }]}>
+                {checkingIn ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.inlineCheckInText}>📍 Check In: I&apos;ve Arrived</Text>
+                )}
+              </Pressable>
+            )}
+          </View>
         </View>
       ) : null}
 
@@ -334,6 +381,41 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 4,
     fontWeight: '600',
+  },
+  arrivalStatusRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  partnerArrivalText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803D',
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  checkedInBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  inlineCheckInBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  inlineCheckInText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
   },
   loaderCenter: {
     flex: 1,

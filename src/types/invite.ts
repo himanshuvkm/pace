@@ -11,7 +11,11 @@ export interface RendezvousContract {
   planned_distance_km: number;
   post_run_plan: string | null;
   route_id: string | null;
-  status: 'pending' | 'accepted' | 'declined' | 'completed';
+  status: 'pending' | 'accepted' | 'arrived_at_spot' | 'declined' | 'completed';
+  sender_arrived?: boolean;
+  receiver_arrived?: boolean;
+  sender_arrived_at?: string | null;
+  receiver_arrived_at?: string | null;
   created_at: string;
   updated_at?: string;
   sender?: {

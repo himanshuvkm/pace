@@ -89,15 +89,15 @@ The remaining work is divided into **7 progressive, modular phases**:
 ### Phase 2: Meeting Spot Map Picker, Geofencing & Push Notifications
 **Objective:** Enable custom meeting spot selection on an interactive map, automate rendezvous arrival verification, and alert runners via native push notifications.
 
-- [ ] **2.1 Interactive Meeting Spot Map Picker**
+- [x] **2.1 Interactive Meeting Spot Map Picker**
   - Extend `SendInviteModal` with an interactive mini-map or modal picker.
   - Allow runners to drag a pin to any park gate or trail entrance, fetching the spot name via reverse geocoding.
   - Retain quick preset buttons for popular local running spots.
-- [ ] **2.2 GPS Geofence Arrival Check-In**
+- [x] **2.2 GPS Geofence Arrival Check-In**
   - Add `arrived_at_spot` status to `run_invites`.
   - Client compares current hardware GPS against meeting spot coordinates. When within 100 meters, unlock a 1-tap "I've Arrived at the Spot" check-in button.
   - Notify partner immediately when their running buddy has reached the rendezvous location.
-- [ ] **2.3 Push Notifications Setup (`expo-notifications`)**
+- [x] **2.3 Push Notifications Setup (`expo-notifications`)**
   - Install `expo-notifications` via `npx expo install expo-notifications`.
   - Add push token registration in backend (`push_token` column on `users` table, `/api/users/push-token` endpoint).
   - Dispatch automated push notifications for:

@@ -12,6 +12,7 @@ import {
 import { Runner } from '@/types/runner';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
+import { MeetingSpotPickerModal, MeetingSpot, PRESET_SPOTS } from './meeting-spot-picker-modal';
 
 interface SendInviteModalProps {
   visible: boolean;
@@ -24,12 +25,7 @@ interface SendInviteModalProps {
 
 const PRESET_DATES = ['Tomorrow Morning', 'This Saturday', 'This Sunday', 'Next Monday'];
 const PRESET_TIMES = ['06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM', '06:00 PM'];
-const PRESET_SPOTS = [
-  { name: 'Gate 2, Nehru Park', lat: 28.598, lng: 77.198 },
-  { name: 'Main Gate 1, Lodhi Gardens', lat: 28.593, lng: 77.218 },
-  { name: 'India Gate Canopy', lat: 28.612, lng: 77.229 },
-  { name: 'Siri Fort Sports Entrance', lat: 28.552, lng: 77.221 },
-];
+
 const PRESET_POST_RUN = [
   'Artisan espresso at Blue Tokai',
   'Cold-pressed green juice',
@@ -50,6 +46,11 @@ export function SendInviteModal({
   const [targetDate, setTargetDate] = useState('Tomorrow Morning');
   const [targetTime, setTargetTime] = useState('06:30 AM');
   const [meetingSpot, setMeetingSpot] = useState(initialMeetingSpot || 'Gate 2, Nehru Park');
+  const [meetingCoords, setMeetingCoords] = useState<{ lat: number; lng: number }>(() => {
+    const found = PRESET_SPOTS.find((s) => s.name === (initialMeetingSpot || 'Gate 2, Nehru Park'));
+    return found ? { lat: found.lat, lng: found.lng } : { lat: 28.598, lng: 77.198 };
+  });
+  const [showMapPicker, setShowMapPicker] = useState(false);
   const [distanceKm, setDistanceKm] = useState(initialDistanceKm || 5.0);
   const [postRunPlan, setPostRunPlan] = useState('Artisan espresso at Blue Tokai');
   const [loading, setLoading] = useState(false);
@@ -57,14 +58,20 @@ export function SendInviteModal({
 
   if (!runner) return null;
 
+  const handleSelectPresetSpot = (spot: MeetingSpot) => {
+    setMeetingSpot(spot.name);
+    setMeetingCoords({ lat: spot.lat, lng: spot.lng });
+  };
+
+  const handleSpotPicked = (spot: MeetingSpot) => {
+    setMeetingSpot(spot.name);
+    setMeetingCoords({ lat: spot.lat, lng: spot.lng });
+  };
+
   const handleSubmit = async () => {
     setLoading(true);
     setError(null);
     try {
-      const selectedSpot = PRESET_SPOTS.find((s) => s.name === meetingSpot);
-      const lat = selectedSpot ? selectedSpot.lat : runner.last_lat;
-      const lng = selectedSpot ? selectedSpot.lng : runner.last_lng;
-
       await apiClient('/api/invites', {
         method: 'POST',
         body: JSON.stringify({
@@ -73,8 +80,8 @@ export function SendInviteModal({
           target_date: targetDate,
           target_time: targetTime,
           meeting_spot_name: meetingSpot,
-          meeting_lat: lat,
-          meeting_lng: lng,
+          meeting_lat: meetingCoords.lat,
+          meeting_lng: meetingCoords.lng,
           planned_distance_km: distanceKm,
           post_run_plan: postRunPlan,
         }),
@@ -90,149 +97,194 @@ export function SendInviteModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.kicker, { color: theme.primary }]}>
-                {mode === 'pace_partner' ? '⚡ ATHLETIC PROPOSAL' : '❤️ RUNNING DATE INVITATION'}
-              </Text>
-              <Text style={styles.title}>Rendezvous with {runner.name}</Text>
+    <>
+      <Modal visible={visible} animationType="slide" transparent>
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            {/* Header */}
+            <View style={styles.header}>
+              <View>
+                <Text style={[styles.kicker, { color: theme.primary }]}>
+                  {mode === 'pace_partner' ? '⚡ ATHLETIC PROPOSAL' : '❤️ RUNNING DATE INVITATION'}
+                </Text>
+                <Text style={styles.title}>Rendezvous with {runner.name}</Text>
+              </View>
+              <Pressable onPress={onClose} style={styles.closeBtn}>
+                <Text style={styles.closeBtnText}>✕</Text>
+              </Pressable>
             </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+              {/* 1. Target Date */}
+              <Text style={styles.label}>1. TARGET DATE</Text>
+              <View style={styles.pillRow}>
+                {PRESET_DATES.map((date) => (
+                  <Pressable
+                    key={date}
+                    onPress={() => setTargetDate(date)}
+                    style={[
+                      styles.optionPill,
+                      targetDate === date && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    ]}>
+                    <Text style={[styles.optionPillText, targetDate === date && styles.selectedPillText]}>
+                      {date}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* 2. Target Time */}
+              <Text style={styles.label}>2. TARGET TIME</Text>
+              <View style={styles.pillRow}>
+                {PRESET_TIMES.map((time) => (
+                  <Pressable
+                    key={time}
+                    onPress={() => setTargetTime(time)}
+                    style={[
+                      styles.optionPill,
+                      targetTime === time && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    ]}>
+                    <Text style={[styles.optionPillText, targetTime === time && styles.selectedPillText]}>
+                      {time}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* 3. Meeting Spot */}
+              <View style={styles.spotHeaderRow}>
+                <Text style={styles.label}>3. RENDEZVOUS MEETING SPOT</Text>
+                <Pressable
+                  onPress={() => setShowMapPicker(true)}
+                  style={[styles.mapPickerTrigger, { borderColor: theme.primary }]}>
+                  <Text style={[styles.mapPickerTriggerText, { color: theme.primary }]}>
+                    🗺️ Pick on Map
+                  </Text>
+                </Pressable>
+              </View>
+
+              {/* Active spot card */}
+              <View style={[styles.activeSpotCard, { borderColor: theme.light }]}>
+                <View style={styles.activeSpotLeft}>
+                  <Text style={styles.activeSpotIcon}>📍</Text>
+                  <View style={styles.activeSpotDetails}>
+                    <Text style={styles.activeSpotName}>{meetingSpot}</Text>
+                    <Text style={styles.activeSpotCoords}>
+                      GPS: {meetingCoords.lat.toFixed(4)}, {meetingCoords.lng.toFixed(4)}
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => setShowMapPicker(true)}
+                  style={[styles.changePinBtn, { backgroundColor: theme.primary }]}>
+                  <Text style={styles.changePinBtnText}>Change Pin</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.pillRow}>
+                {PRESET_SPOTS.map((spot) => (
+                  <Pressable
+                    key={spot.name}
+                    onPress={() => handleSelectPresetSpot(spot)}
+                    style={[
+                      styles.optionPill,
+                      meetingSpot === spot.name && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    ]}>
+                    <Text style={[styles.optionPillText, meetingSpot === spot.name && styles.selectedPillText]}>
+                      {spot.name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <TextInput
+                style={styles.customInput}
+                value={meetingSpot}
+                onChangeText={setMeetingSpot}
+                placeholder="Or specify custom meeting point details..."
+                placeholderTextColor="#94A3B8"
+              />
+
+              {/* 4. Planned Distance */}
+              <Text style={styles.label}>4. PLANNED DISTANCE (KM)</Text>
+              <View style={styles.pillRow}>
+                {[3.0, 5.0, 7.5, 10.0, 15.0].map((dist) => (
+                  <Pressable
+                    key={dist}
+                    onPress={() => setDistanceKm(dist)}
+                    style={[
+                      styles.optionPill,
+                      distanceKm === dist && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    ]}>
+                    <Text style={[styles.optionPillText, distanceKm === dist && styles.selectedPillText]}>
+                      {dist} km
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* 5. Post-Run Plan */}
+              <Text style={styles.label}>5. POST-RUN CONNECTION PLAN</Text>
+              <View style={styles.pillRow}>
+                {PRESET_POST_RUN.map((plan) => (
+                  <Pressable
+                    key={plan}
+                    onPress={() => setPostRunPlan(plan)}
+                    style={[
+                      styles.optionPill,
+                      postRunPlan === plan && { backgroundColor: theme.primary, borderColor: theme.primary },
+                    ]}>
+                    <Text style={[styles.optionPillText, postRunPlan === plan && styles.selectedPillText]}>
+                      ☕ {plan}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <TextInput
+                style={styles.customInput}
+                value={postRunPlan}
+                onChangeText={setPostRunPlan}
+                placeholder="Custom post-run plan..."
+                placeholderTextColor="#94A3B8"
+              />
+            </ScrollView>
+
+            {/* Action CTA */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleSubmit}
+              disabled={loading}
+              style={[
+                styles.submitBtn,
+                { backgroundColor: theme.primary },
+                loading && styles.disabled,
+              ]}>
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitBtnText}>Dispatch 5-Point Proposal</Text>
+              )}
             </Pressable>
           </View>
-
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-            {/* 1. Target Date */}
-            <Text style={styles.label}>1. TARGET DATE</Text>
-            <View style={styles.pillRow}>
-              {PRESET_DATES.map((date) => (
-                <Pressable
-                  key={date}
-                  onPress={() => setTargetDate(date)}
-                  style={[
-                    styles.optionPill,
-                    targetDate === date && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}>
-                  <Text style={[styles.optionPillText, targetDate === date && styles.selectedPillText]}>
-                    {date}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* 2. Target Time */}
-            <Text style={styles.label}>2. TARGET TIME</Text>
-            <View style={styles.pillRow}>
-              {PRESET_TIMES.map((time) => (
-                <Pressable
-                  key={time}
-                  onPress={() => setTargetTime(time)}
-                  style={[
-                    styles.optionPill,
-                    targetTime === time && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}>
-                  <Text style={[styles.optionPillText, targetTime === time && styles.selectedPillText]}>
-                    {time}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* 3. Meeting Spot */}
-            <Text style={styles.label}>3. RENDEZVOUS MEETING SPOT</Text>
-            <View style={styles.pillRow}>
-              {PRESET_SPOTS.map((spot) => (
-                <Pressable
-                  key={spot.name}
-                  onPress={() => setMeetingSpot(spot.name)}
-                  style={[
-                    styles.optionPill,
-                    meetingSpot === spot.name && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}>
-                  <Text style={[styles.optionPillText, meetingSpot === spot.name && styles.selectedPillText]}>
-                    📍 {spot.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextInput
-              style={styles.customInput}
-              value={meetingSpot}
-              onChangeText={setMeetingSpot}
-              placeholder="Or enter custom meeting location..."
-              placeholderTextColor="#94A3B8"
-            />
-
-            {/* 4. Planned Distance */}
-            <Text style={styles.label}>4. PLANNED DISTANCE (KM)</Text>
-            <View style={styles.pillRow}>
-              {[3.0, 5.0, 7.5, 10.0, 15.0].map((dist) => (
-                <Pressable
-                  key={dist}
-                  onPress={() => setDistanceKm(dist)}
-                  style={[
-                    styles.optionPill,
-                    distanceKm === dist && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}>
-                  <Text style={[styles.optionPillText, distanceKm === dist && styles.selectedPillText]}>
-                    {dist} km
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* 5. Post-Run Plan */}
-            <Text style={styles.label}>5. POST-RUN CONNECTION PLAN</Text>
-            <View style={styles.pillRow}>
-              {PRESET_POST_RUN.map((plan) => (
-                <Pressable
-                  key={plan}
-                  onPress={() => setPostRunPlan(plan)}
-                  style={[
-                    styles.optionPill,
-                    postRunPlan === plan && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}>
-                  <Text style={[styles.optionPillText, postRunPlan === plan && styles.selectedPillText]}>
-                    ☕ {plan}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextInput
-              style={styles.customInput}
-              value={postRunPlan}
-              onChangeText={setPostRunPlan}
-              placeholder="Custom post-run plan..."
-              placeholderTextColor="#94A3B8"
-            />
-          </ScrollView>
-
-          {/* Action CTA */}
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleSubmit}
-            disabled={loading}
-            style={[
-              styles.submitBtn,
-              { backgroundColor: theme.primary },
-              loading && styles.disabled,
-            ]}>
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.submitBtnText}>Dispatch 5-Point Proposal</Text>
-            )}
-          </Pressable>
         </View>
-      </View>
-    </Modal>
+      </Modal>
+
+      {/* Map Picker Modal */}
+      {showMapPicker && (
+        <MeetingSpotPickerModal
+          key={`${meetingSpot}-${meetingCoords.lat}-${meetingCoords.lng}`}
+          visible={showMapPicker}
+          initialSpot={{
+            name: meetingSpot,
+            lat: meetingCoords.lat,
+            lng: meetingCoords.lng,
+          }}
+          onClose={() => setShowMapPicker(false)}
+          onSelectSpot={handleSpotPicked}
+        />
+      )}
+    </>
   );
 }
 
@@ -253,12 +305,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
   },
   kicker: {
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1.5,
+    letterSpacing: 1.2,
   },
   title: {
     fontSize: 20,
@@ -267,44 +319,106 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeBtn: {
-    padding: 8,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 20,
+    padding: 4,
   },
   closeBtnText: {
-    fontSize: 16,
+    fontSize: 18,
     color: '#64748B',
     fontWeight: '700',
   },
   errorText: {
-    color: '#EF4444',
+    backgroundColor: '#FEE2E2',
+    color: '#B91C1C',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 12,
     fontSize: 13,
-    marginBottom: 10,
-    fontWeight: '600',
   },
   scroll: {
-    marginVertical: 10,
+    maxHeight: 460,
   },
   label: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 1,
+    color: '#475569',
+    letterSpacing: 0.8,
     marginTop: 14,
     marginBottom: 8,
+  },
+  spotHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  mapPickerTrigger: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  mapPickerTriggerText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  activeSpotCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
+  },
+  activeSpotLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 8,
+  },
+  activeSpotIcon: {
+    fontSize: 22,
+    marginRight: 10,
+  },
+  activeSpotDetails: {
+    flex: 1,
+  },
+  activeSpotName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  activeSpotCoords: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+    fontFamily: 'monospace',
+  },
+  changePinBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  changePinBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   pillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    marginBottom: 8,
   },
   optionPill: {
-    paddingVertical: 7,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
   },
   optionPillText: {
     fontSize: 13,
@@ -313,32 +427,37 @@ const styles = StyleSheet.create({
   },
   selectedPillText: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   customInput: {
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    marginTop: 8,
     fontSize: 14,
     color: '#0F172A',
-    backgroundColor: '#F8FAFC',
+    marginBottom: 6,
   },
   submitBtn: {
-    borderRadius: 16,
     paddingVertical: 14,
+    borderRadius: 16,
     alignItems: 'center',
     marginTop: 14,
-    marginBottom: 10,
-  },
-  submitBtnText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   disabled: {
     opacity: 0.6,
+  },
+  submitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 });

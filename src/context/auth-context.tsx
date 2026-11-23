@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { User, AuthResponse, OnboardingParams } from '../types/auth';
 import { apiRequest, setApiAuthToken } from '../api/client';
 import { saveAuthToken, getAuthToken, removeAuthToken } from '../utils/storage';
+import { registerForPushNotificationsAsync } from '../utils/notifications';
 
 interface AuthContextType {
   user: User | null;
@@ -34,6 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (active) {
             setToken(storedToken);
             setUser(data.user);
+            void registerForPushNotificationsAsync();
           }
         }
       } catch (error) {
@@ -58,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setApiAuthToken(authRes.token);
     setToken(authRes.token);
     setUser(authRes.user);
+    void registerForPushNotificationsAsync();
   }, []);
 
   const login = useCallback(async (email: string, pass: string) => {

@@ -58,8 +58,8 @@ invitesRouter.get('/', requireAuth, async (req: AuthenticatedRequest, res: Respo
 
 invitesRouter.patch('/:id/status', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { status } = req.body || {};
-  if (!status || !['accepted', 'declined', 'completed'].includes(status)) {
-    res.status(400).json({ error: 'Valid status (accepted, declined, completed) is required' });
+  if (!status || !['accepted', 'declined', 'completed', 'arrived_at_spot'].includes(status)) {
+    res.status(400).json({ error: 'Valid status (accepted, declined, completed, arrived_at_spot) is required' });
     return;
   }
 
@@ -69,5 +69,15 @@ invitesRouter.patch('/:id/status', requireAuth, async (req: AuthenticatedRequest
     res.status(200).json({ invite });
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.message || 'Could not update invite status' });
+  }
+});
+
+invitesRouter.post('/:id/arrive', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const inviteId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const invite = await updateInviteStatus(req.userId!, inviteId, 'arrived_at_spot');
+    res.status(200).json({ invite });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.message || 'Could not record arrival' });
   }
 });

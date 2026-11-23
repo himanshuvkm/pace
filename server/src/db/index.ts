@@ -28,6 +28,15 @@ export async function initDb(): Promise<void> {
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   const client = await getDb();
   await client.exec(schemaSql);
+
+  // Incremental migrations for schema evolutions
+  await client.exec(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS push_token TEXT;
+    ALTER TABLE run_invites ADD COLUMN IF NOT EXISTS sender_arrived BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE run_invites ADD COLUMN IF NOT EXISTS receiver_arrived BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE run_invites ADD COLUMN IF NOT EXISTS sender_arrived_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE run_invites ADD COLUMN IF NOT EXISTS receiver_arrived_at TIMESTAMP WITH TIME ZONE;
+  `);
 }
 
 export async function closeDb(): Promise<void> {

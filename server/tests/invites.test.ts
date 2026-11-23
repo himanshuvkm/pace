@@ -130,7 +130,39 @@ describe('Rendezvous Invites Endpoints', () => {
     expect(res.body.invite.status).toBe('accepted');
   });
 
-  it('allows participant to mark an accepted invite as completed', async () => {
+  it('allows registering a push notification token', async () => {
+    const res = await request(app)
+      .post('/api/users/push-token')
+      .set('Authorization', `Bearer ${receiverToken}`)
+      .send({ push_token: 'ExponentPushToken[mock-receiver-push-token]' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.user.push_token).toBe('ExponentPushToken[mock-receiver-push-token]');
+  });
+
+  it('allows participant to check in arrival at the meeting spot', async () => {
+    const res = await request(app)
+      .post(`/api/invites/${inviteId}/arrive`)
+      .set('Authorization', `Bearer ${receiverToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.invite.status).toBe('arrived_at_spot');
+    expect(res.body.invite.receiver_arrived).toBe(true);
+  });
+
+  it('allows sender to check in arrival as well', async () => {
+    const res = await request(app)
+      .patch(`/api/invites/${inviteId}/status`)
+      .set('Authorization', `Bearer ${senderToken}`)
+      .send({ status: 'arrived_at_spot' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.invite.status).toBe('arrived_at_spot');
+    expect(res.body.invite.sender_arrived).toBe(true);
+  });
+
+  it('allows participant to mark an arrived rendezvous as completed', async () => {
     const res = await request(app)
       .patch(`/api/invites/${inviteId}/status`)
       .set('Authorization', `Bearer ${senderToken}`)
