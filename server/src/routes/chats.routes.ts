@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.middleware';
 import { getChatMessages, sendChatMessage } from '../services/chats.service';
+import { broadcastToRoom } from '../ws';
 
 export const chatsRouter = Router();
 
@@ -24,6 +25,7 @@ chatsRouter.post('/:inviteId', requireAuth, async (req: AuthenticatedRequest, re
   try {
     const inviteId = Array.isArray(req.params.inviteId) ? req.params.inviteId[0] : req.params.inviteId;
     const message = await sendChatMessage(req.userId!, inviteId, content);
+    broadcastToRoom(inviteId, { type: 'new_message', message });
     res.status(201).json({ message });
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.message || 'Could not send message' });

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,8 +14,9 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
+import { useUserLocation } from '@/hooks/use-user-location';
+import { useRealtimeChat } from '@/hooks/use-realtime-chat';
 import { apiClient } from '@/api/client';
-import { ChatMessage } from '@/types/chat';
 import { RendezvousContract } from '@/types/invite';
 import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
 
@@ -31,18 +33,88 @@ export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { theme } = useRunMode();
+  const { coords } = useUserLocation();
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [invite, setInvite] = useState<RendezvousContract | null>(null);
   const [inputText, setInputText] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
   const [beaconVisible, setBeaconVisible] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Hook up real-time WebSockets
+  const {
+    messages,
+    loading,
+    isConnected,
+    partnerTyping,
+    sendMessage,
+    sendTyping,
+    sendShareLocation,
+    markAsRead,
+  } = useRealtimeChat({ inviteId: id });
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!id) return;
+      try {
+        const res = await apiClient<{ invites: RendezvousContract[] }>('/api/invites?filter=all');
+        if (!cancelled) {
+          const current = res.invites.find((i) => i.id === id) || null;
+          setInvite(current);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    void load();
+    markAsRead();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, markAsRead]);
+
+  // Handle typing input with debounce
+  const handleInputChange = (text: string) => {
+    setInputText(text);
+
+    sendTyping(true);
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(() => {
+      sendTyping(false);
+    }, 2000);
+  };
+
+  const handleSend = async (contentToSend?: string) => {
+    const text = (contentToSend ?? inputText).trim();
+    if (!text || !id) return;
+
+    if (!contentToSend) setInputText('');
+    sendTyping(false);
+    await sendMessage(text);
+  };
+
+  const handleShareLocation = async () => {
+    await sendShareLocation(coords.lat, coords.lng);
+  };
+
+  const handleOpenDirections = () => {
+    if (!invite) return;
+    const { meeting_lat: lat, meeting_lng: lng, meeting_spot_name: spotName } = invite;
+    const url = Platform.select({
+      ios: `maps:0,0?q=${encodeURIComponent(spotName)}@${lat},${lng}`,
+      android: `geo:0,0?q=${lat},${lng}(${encodeURIComponent(spotName)})`,
+      default: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+    });
+    void Linking.openURL(url).catch(() => {
+      void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
+    });
+  };
 
   const isSender = invite?.sender_id === user?.id;
+  const partner = isSender ? invite?.receiver : invite?.sender;
   const myArrival = isSender ? invite?.sender_arrived : invite?.receiver_arrived;
   const partnerArrival = isSender ? invite?.receiver_arrived : invite?.sender_arrived;
 
@@ -51,84 +123,15 @@ export default function ChatScreen() {
     setCheckingIn(true);
     try {
       await apiClient(`/api/invites/${id}/arrive`, { method: 'POST' });
-      const invitesRes = await apiClient<{ invites: RendezvousContract[] }>(
-        '/api/invites?filter=all'
-      );
-      const currentInvite = invitesRes.invites.find((i) => i.id === id) || null;
-      setInvite(currentInvite);
+      const res = await apiClient<{ invites: RendezvousContract[] }>('/api/invites?filter=all');
+      const current = res.invites.find((i) => i.id === id) || null;
+      setInvite(current);
     } catch {
       // ignore
     } finally {
       setCheckingIn(false);
     }
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (!id) return;
-      try {
-        const invitesRes = await apiClient<{ invites: RendezvousContract[] }>(
-          '/api/invites?filter=all'
-        );
-        if (!cancelled) {
-          const currentInvite = invitesRes.invites.find((i) => i.id === id) || null;
-          setInvite(currentInvite);
-        }
-
-        const msgsRes = await apiClient<{ messages: ChatMessage[] }>(`/api/chats/${id}`);
-        if (!cancelled) {
-          setMessages(msgsRes.messages || []);
-        }
-      } catch {
-        // Handle error gracefully
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    const interval = setInterval(() => {
-      void load();
-    }, 3000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [id]);
-
-  const handleSend = async (contentToSend?: string) => {
-    const text = (contentToSend ?? inputText).trim();
-    if (!text || !id || sending) return;
-
-    setInputText('');
-    setSending(true);
-
-    const tempId = `temp-${messages.length + 1}`;
-    const optimisticMsg: ChatMessage = {
-      id: tempId,
-      invite_id: id,
-      sender_id: user?.id || '',
-      content: text,
-      sent_at: 'Just now',
-      sender_name: user?.name,
-    };
-    setMessages((prev) => [...prev, optimisticMsg]);
-
-    try {
-      const res = await apiClient<{ message: ChatMessage }>(`/api/chats/${id}`, {
-        method: 'POST',
-        body: JSON.stringify({ content: text }),
-      });
-      setMessages((prev) => prev.map((m) => (m.id === tempId ? res.message : m)));
-    } catch {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const partner =
-    invite?.sender_id === user?.id ? invite?.receiver : invite?.sender;
 
   return (
     <KeyboardAvoidingView
@@ -142,7 +145,12 @@ export default function ChatScreen() {
 
         <View style={styles.partnerInfo}>
           <Text style={styles.partnerName}>{partner?.name || 'Rendezvous Partner'}</Text>
-          <Text style={styles.statusIndicator}>● Active Coordination</Text>
+          <View style={styles.connStatusRow}>
+            <View style={[styles.connDot, { backgroundColor: isConnected ? '#10B981' : '#F59E0B' }]} />
+            <Text style={[styles.statusIndicator, { color: isConnected ? '#059669' : '#D97706' }]}>
+              {isConnected ? 'Real-Time Connected' : 'Connecting...'}
+            </Text>
+          </View>
         </View>
 
         {/* 1-Tap Safety Beacon Trigger */}
@@ -154,15 +162,26 @@ export default function ChatScreen() {
         </Pressable>
       </View>
 
-      {/* Rendezvous Contract Banner */}
+      {/* Pinned Rendezvous Summary Banner */}
       {invite ? (
         <View style={[styles.contractBanner, { borderColor: theme.light }]}>
           <View style={styles.bannerRow}>
-            <Text style={styles.bannerItem}>
-              📅 {invite.target_date} · {invite.target_time}
-            </Text>
-            <Text style={styles.bannerItem}>📍 {invite.meeting_spot_name}</Text>
+            <View style={styles.bannerInfoCol}>
+              <Text style={styles.bannerItem}>
+                📅 {invite.target_date} · {invite.target_time} ({invite.planned_distance_km} km)
+              </Text>
+              <Text style={styles.bannerItem}>📍 {invite.meeting_spot_name}</Text>
+            </View>
+
+            {/* Direct Route Directions Link */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleOpenDirections}
+              style={[styles.directionsBtn, { borderColor: theme.primary }]}>
+              <Text style={[styles.directionsBtnText, { color: theme.primary }]}>🧭 Directions</Text>
+            </Pressable>
           </View>
+
           {invite.post_run_plan ? (
             <Text style={styles.bannerPostPlan}>☕ {invite.post_run_plan}</Text>
           ) : null}
@@ -220,6 +239,8 @@ export default function ChatScreen() {
               }
             }
 
+            const isLocationSnippet = item.content.includes('📍 Live GPS Location:') || item.content.includes('📍 My Live Location:');
+
             return (
               <View style={[styles.bubbleWrapper, isMe ? styles.myWrapper : styles.partnerWrapper]}>
                 <View
@@ -228,10 +249,29 @@ export default function ChatScreen() {
                     isMe
                       ? [styles.myBubble, { backgroundColor: theme.primary }]
                       : styles.partnerBubble,
+                    isLocationSnippet && styles.locationSnippetBubble,
                   ]}>
-                  <Text style={[styles.messageText, isMe && styles.myMessageText]}>
-                    {item.content}
-                  </Text>
+                  {isLocationSnippet ? (
+                    <View style={styles.locationSnippetContent}>
+                      <Text style={[styles.locationSnippetTitle, isMe && styles.myMessageText]}>
+                        📍 Live GPS Pin Shared
+                      </Text>
+                      <Pressable
+                        onPress={() => {
+                          const urlMatch = item.content.match(/https:\/\/\S+/);
+                          if (urlMatch) void Linking.openURL(urlMatch[0]);
+                        }}
+                        style={[styles.locationSnippetLinkBtn, { backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : '#E2E8F0' }]}>
+                        <Text style={[styles.locationSnippetLinkText, isMe && styles.myMessageText]}>
+                          🗺️ View Pin on Map →
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Text style={[styles.messageText, isMe && styles.myMessageText]}>
+                      {item.content}
+                    </Text>
+                  )}
                   <Text style={[styles.timestamp, isMe && styles.myTimestamp]}>{timeStr}</Text>
                 </View>
               </View>
@@ -240,17 +280,35 @@ export default function ChatScreen() {
           ListEmptyComponent={
             <View style={styles.emptyMessages}>
               <Text style={styles.emptyIcon}>💬</Text>
-              <Text style={styles.emptyTitle}>Chat Unlocked!</Text>
+              <Text style={styles.emptyTitle}>Instant Coordination Active</Text>
               <Text style={styles.emptySubtitle}>
-                Your rendezvous is accepted. Coordinate meeting details, apparel colors, and exact spots.
+                Your rendezvous is accepted! Coordinate attire, pace expectations, and arrival in real time.
               </Text>
             </View>
           }
         />
       )}
 
-      {/* Quick Prompts Bar */}
-      <View style={styles.quickPrompts}>
+      {/* Typing Indicator */}
+      {partnerTyping?.isTyping && (
+        <View style={styles.typingIndicatorRow}>
+          <Text style={styles.typingIndicatorText}>
+            ● {partnerTyping.name || 'Partner'} is typing...
+          </Text>
+        </View>
+      )}
+
+      {/* In-Chat Action Bar (Share Location & Quick Prompts) */}
+      <View style={styles.actionBar}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleShareLocation}
+          style={[styles.shareLocationBtn, { borderColor: theme.primary }]}>
+          <Text style={[styles.shareLocationText, { color: theme.primary }]}>
+            📍 Share GPS Location
+          </Text>
+        </Pressable>
+
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -272,7 +330,7 @@ export default function ChatScreen() {
         <TextInput
           style={styles.input}
           value={inputText}
-          onChangeText={setInputText}
+          onChangeText={handleInputChange}
           placeholder="Type a message..."
           placeholderTextColor="#94A3B8"
           multiline
@@ -280,11 +338,11 @@ export default function ChatScreen() {
         <Pressable
           accessibilityRole="button"
           onPress={() => handleSend()}
-          disabled={!inputText.trim() || sending}
+          disabled={!inputText.trim()}
           style={[
             styles.sendBtn,
             { backgroundColor: theme.primary },
-            (!inputText.trim() || sending) && styles.sendBtnDisabled,
+            !inputText.trim() && styles.sendBtnDisabled,
           ]}>
           <Text style={styles.sendBtnText}>↑</Text>
         </Pressable>
@@ -341,11 +399,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
   },
+  connStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+    gap: 5,
+  },
+  connDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   statusIndicator: {
     fontSize: 11,
-    color: '#10B981',
     fontWeight: '700',
-    marginTop: 2,
   },
   beaconHeaderBtn: {
     backgroundColor: '#FEE2E2',
@@ -370,11 +437,28 @@ const styles = StyleSheet.create({
   bannerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bannerInfoCol: {
+    flex: 1,
+    marginRight: 8,
   },
   bannerItem: {
     fontSize: 12,
     fontWeight: '700',
     color: '#334155',
+    lineHeight: 18,
+  },
+  directionsBtn: {
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#F8FAFC',
+  },
+  directionsBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   bannerPostPlan: {
     fontSize: 11,
@@ -451,6 +535,28 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     borderBottomLeftRadius: 4,
   },
+  locationSnippetBubble: {
+    minWidth: 200,
+  },
+  locationSnippetContent: {
+    gap: 6,
+  },
+  locationSnippetTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  locationSnippetLinkBtn: {
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  locationSnippetLinkText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
   messageText: {
     fontSize: 14,
     color: '#0F172A',
@@ -462,22 +568,23 @@ const styles = StyleSheet.create({
   timestamp: {
     fontSize: 10,
     color: '#94A3B8',
-    marginTop: 4,
     alignSelf: 'flex-end',
+    marginTop: 4,
   },
   myTimestamp: {
-    color: 'rgba(255, 255, 255, 0.75)',
+    color: 'rgba(255, 255, 255, 0.7)',
   },
   emptyMessages: {
     alignItems: 'center',
-    padding: 32,
-    marginTop: 40,
+    justifyContent: 'center',
+    marginTop: 80,
+    paddingHorizontal: 32,
   },
   emptyIcon: {
     fontSize: 36,
   },
   emptyTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
     marginTop: 10,
@@ -486,22 +593,46 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 4,
     lineHeight: 18,
   },
-  quickPrompts: {
+  typingIndicatorRow: {
+    paddingHorizontal: 18,
+    paddingVertical: 4,
+  },
+  typingIndicatorText: {
+    fontSize: 12,
+    color: '#10B981',
+    fontWeight: '700',
+    fontStyle: 'italic',
+  },
+  actionBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  shareLocationBtn: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 8,
+    backgroundColor: '#F8FAFC',
+  },
+  shareLocationText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   promptChip: {
     backgroundColor: '#F1F5F9',
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    marginHorizontal: 4,
+    marginRight: 6,
   },
   promptText: {
     fontSize: 12,
@@ -510,23 +641,24 @@ const styles = StyleSheet.create({
   },
   inputBar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    alignItems: 'flex-end',
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderColor: '#E2E8F0',
+    gap: 8,
   },
   input: {
     flex: 1,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    maxHeight: 100,
     fontSize: 14,
+    maxHeight: 100,
     color: '#0F172A',
   },
   sendBtn: {
@@ -535,14 +667,13 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
   },
   sendBtnDisabled: {
     opacity: 0.4,
   },
   sendBtnText: {
     color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '800',
   },
 });

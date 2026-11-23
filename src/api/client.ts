@@ -31,6 +31,11 @@ export function getApiBaseUrl(): string {
   return 'http://localhost:4000';
 }
 
+export function getWsBaseUrl(): string {
+  const baseUrl = getApiBaseUrl();
+  return baseUrl.replace(/^http/, 'ws');
+}
+
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;

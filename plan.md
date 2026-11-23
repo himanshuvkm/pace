@@ -111,15 +111,15 @@ The remaining work is divided into **7 progressive, modular phases**:
 ### Phase 3: Real-Time Synchronization (WebSockets) & Enhanced Chat
 **Objective:** Upgrade communication from 3-second polling to instantaneous WebSockets and enhance coordination features.
 
-- [ ] **3.1 WebSocket Server Integration**
+- [x] **3.1 WebSocket Server Integration**
   - Integrate `ws` or `socket.io` server attached to Express HTTP server.
   - Authenticate WebSocket connections via JWT in handshake query/header.
   - Join client to room `invite:<inviteId>`.
-- [ ] **3.2 Client Real-Time Chat Hook**
+- [x] **3.2 Client Real-Time Chat Hook**
   - Create `src/hooks/use-realtime-chat.ts` managing WebSocket connection, reconnects, and message streams.
   - Maintain optimistic local send with server acknowledgment.
   - Add typing indicators ("Riya is typing...") and read receipts.
-- [ ] **3.3 In-Chat Action Bar**
+- [x] **3.3 In-Chat Action Bar**
   - Add 1-tap live location snippet button inside chat.
   - Display pinned rendezvous summary banner at top of chat screen (target time, spot name, distance).
   - Add direct route directions link (launches Google Maps / Apple Maps navigation to the meeting spot).
