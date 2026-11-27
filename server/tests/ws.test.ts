@@ -15,7 +15,7 @@ describe('Real-Time WebSocket Server Integration', () => {
   let inviteId: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_DIR = 'memory://';
+    process.env.MONGODB_URI = 'memory://';
     process.env.JWT_SECRET = 'test-jwt-secret-websocket-suite-32-chars';
     await initDb();
     const app = createApp();

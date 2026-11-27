@@ -1,4 +1,4 @@
-import { query } from '../db';
+import { usersCollection } from '../db';
 
 export interface PushNotificationPayload {
   title: string;
@@ -11,12 +11,12 @@ export async function sendPushNotification(
   payload: PushNotificationPayload
 ): Promise<boolean> {
   try {
-    const res = await query<{ push_token: string | null }>(
-      'SELECT push_token FROM users WHERE id = $1',
-      [userId]
+    const user = await usersCollection().findOne(
+      { id: userId },
+      { projection: { _id: 0, push_token: 1 } }
     );
 
-    const pushToken = res.rows[0]?.push_token;
+    const pushToken = user?.push_token;
     if (!pushToken) {
       return false;
     }

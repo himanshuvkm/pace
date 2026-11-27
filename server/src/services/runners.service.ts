@@ -1,4 +1,4 @@
-import { query } from '../db';
+import { usersCollection } from '../db';
 
 export interface NearbyRunnersOptions {
   mode?: 'pace_partner' | 'running_date' | 'both';
@@ -50,33 +50,53 @@ export async function getNearbyRunners(
   userId: string,
   options: NearbyRunnersOptions = {}
 ): Promise<RunnerWithMatch[]> {
-  const userRes = await query<{
-    id: string;
-    pace_min_per_km: string | number;
-    last_lat: number;
-    last_lng: number;
-    mode_preference: string;
-  }>('SELECT id, pace_min_per_km, last_lat, last_lng, mode_preference FROM users WHERE id = $1', [userId]);
+  const currentUser = await usersCollection().findOne(
+    { id: userId },
+    {
+      projection: {
+        _id: 0,
+        id: 1,
+        pace_min_per_km: 1,
+        last_lat: 1,
+        last_lng: 1,
+        mode_preference: 1,
+      },
+    }
+  );
 
-  const currentUser = userRes.rows[0];
   const userPace = currentUser ? Number(currentUser.pace_min_per_km) : 5.3;
   const userLat = options.lat ?? (currentUser ? currentUser.last_lat : 28.6139);
   const userLng = options.lng ?? (currentUser ? currentUser.last_lng : 77.2090);
   const radius = options.radiusKm ?? 10;
   const mode = options.mode ?? 'both';
 
-  const runnersRes = await query<any>(
-    `SELECT id, name, avatar_url, bio, gender, mode_preference,
-            pace_min_per_km, preferred_distance_km, preferred_time_slot,
-            running_vibe, streak_count, last_lat, last_lng
-     FROM users
-     WHERE id != $1 AND onboarding_completed = true`,
-    [userId]
-  );
+  const runners = await usersCollection()
+    .find(
+      { id: { $ne: userId }, onboarding_completed: true },
+      {
+        projection: {
+          _id: 0,
+          id: 1,
+          name: 1,
+          avatar_url: 1,
+          bio: 1,
+          gender: 1,
+          mode_preference: 1,
+          pace_min_per_km: 1,
+          preferred_distance_km: 1,
+          preferred_time_slot: 1,
+          running_vibe: 1,
+          streak_count: 1,
+          last_lat: 1,
+          last_lng: 1,
+        },
+      }
+    )
+    .toArray();
 
   const matchedRunners: RunnerWithMatch[] = [];
 
-  for (const row of runnersRes.rows) {
+  for (const row of runners) {
     const runnerMode = row.mode_preference;
 
     // Filter by mode

@@ -41,4 +41,4 @@ npx tsc --noEmit
 cd server && npm run build
 ```
 
-The API runs on port `4000` by default and stores local development data in `server/.pglite-data/`.
+The API runs on port `4000` by default and connects to MongoDB via `MONGODB_URI` (defaulting to `mongodb://127.0.0.1:27017/pace`).

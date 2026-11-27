@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 
-import { query } from '../db';
+import { usersCollection, isDuplicateKeyError, type UserDoc } from '../db';
 
 const googleClient = new OAuth2Client();
 
@@ -14,32 +14,7 @@ export class AuthError extends Error {
   }
 }
 
-interface DbUser {
-  id: string;
-  email: string;
-  password_hash: string | null;
-  name: string;
-  avatar_url: string | null;
-  auth_provider: 'local' | 'google';
-  google_id: string | null;
-  onboarding_completed: boolean;
-  mode_preference: 'pace_partner' | 'running_date' | 'both';
-  pace_min_per_km: number | string;
-  preferred_distance_km: number | string;
-  preferred_time_slot: 'morning' | 'evening' | 'flexible';
-  running_vibe: string[];
-  streak_count: number;
-  last_lat: number | string;
-  last_lng: number | string;
-  emergency_contact: string;
-}
-
-export type UserProfile = Omit<DbUser, 'password_hash' | 'google_id' | 'pace_min_per_km' | 'preferred_distance_km' | 'last_lat' | 'last_lng'> & {
-  pace_min_per_km: number;
-  preferred_distance_km: number;
-  last_lat: number;
-  last_lng: number;
-};
+export type UserProfile = Omit<UserDoc, 'password_hash' | 'google_id'>;
 
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -54,8 +29,8 @@ export function assertAuthConfig(): void {
   }
 }
 
-export function sanitizeUser(raw: DbUser): UserProfile {
-  const { password_hash: _passwordHash, google_id: _googleId, ...user } = raw;
+export function sanitizeUser(raw: UserDoc & { _id?: unknown }): UserProfile {
+  const { password_hash: _passwordHash, google_id: _googleId, _id: _mongoId, ...user } = raw;
   return {
     ...user,
     pace_min_per_km: Number(user.pace_min_per_km),
@@ -77,31 +52,59 @@ export function verifyToken(token: string): { userId: string } {
   return { userId: decoded.userId };
 }
 
+function buildNewUserDoc(overrides: Partial<UserDoc> & Pick<UserDoc, 'id' | 'name' | 'email' | 'auth_provider'>): UserDoc {
+  const now = new Date();
+  return {
+    password_hash: null,
+    avatar_url: null,
+    google_id: null,
+    onboarding_completed: false,
+    bio: '',
+    gender: '',
+    mode_preference: 'both',
+    pace_min_per_km: 5.30,
+    preferred_distance_km: 5.0,
+    preferred_time_slot: 'morning',
+    running_vibe: [],
+    streak_count: 1,
+    last_lat: 28.6139,
+    last_lng: 77.2090,
+    emergency_contact: '',
+    push_token: null,
+    created_at: now,
+    updated_at: now,
+    ...overrides,
+  };
+}
+
 export async function registerUser(name: string, email: string, password: string) {
   const cleanEmail = email.trim().toLowerCase();
-  const existing = await query<{ id: string }>('SELECT id FROM users WHERE email = $1', [cleanEmail]);
-  if (existing.rows.length > 0) throw new AuthError('An account with this email already exists', 409);
+  const existing = await usersCollection().findOne({ email: cleanEmail }, { projection: { _id: 0, id: 1 } });
+  if (existing) throw new AuthError('An account with this email already exists', 409);
 
   const passwordHash = await bcrypt.hash(password, 10);
   const id = `usr_${randomUUID()}`;
+  const doc = buildNewUserDoc({
+    id,
+    name: name.trim(),
+    email: cleanEmail,
+    password_hash: passwordHash,
+    auth_provider: 'local',
+  });
+
   try {
-    const result = await query<DbUser>(
-      `INSERT INTO users (id, name, email, password_hash, auth_provider)
-       VALUES ($1, $2, $3, $4, 'local') RETURNING *`,
-      [id, name.trim(), cleanEmail, passwordHash]
-    );
-    const user = sanitizeUser(result.rows[0]);
+    await usersCollection().insertOne(doc);
+    const user = sanitizeUser(doc);
     return { user, token: generateToken(user.id) };
   } catch (error) {
-    if (isUniqueViolation(error)) throw new AuthError('An account with this email already exists', 409);
+    if (isDuplicateKeyError(error)) throw new AuthError('An account with this email already exists', 409);
     throw error;
   }
 }
 
 export async function loginUser(email: string, password: string) {
   const cleanEmail = email.trim().toLowerCase();
-  const result = await query<DbUser>('SELECT * FROM users WHERE email = $1', [cleanEmail]);
-  const userRecord = result.rows[0];
+  const userRecord = await usersCollection().findOne({ email: cleanEmail }, { projection: { _id: 0 } });
   if (!userRecord) throw new AuthError('Invalid email or password', 401);
   if (!userRecord.password_hash) {
     throw new AuthError('This account uses Google sign in. Continue with Google.', 400);
@@ -115,8 +118,7 @@ export async function loginUser(email: string, password: string) {
 }
 
 export async function getUserById(userId: string): Promise<UserProfile> {
-  const result = await query<DbUser>('SELECT * FROM users WHERE id = $1', [userId]);
-  const user = result.rows[0];
+  const user = await usersCollection().findOne({ id: userId }, { projection: { _id: 0 } });
   if (!user) throw new AuthError('User not found', 404);
   return sanitizeUser(user);
 }
@@ -142,31 +144,46 @@ export async function loginWithGoogleIdToken(idToken: string) {
   const email = payload.email.trim().toLowerCase();
   const name = payload.name?.trim() || payload.given_name?.trim() || 'Runner';
   const avatarUrl = payload.picture ?? null;
-  const result = await query<DbUser>('SELECT * FROM users WHERE google_id = $1 OR email = $2', [googleId, email]);
-  let userRecord = result.rows[0];
+
+  let userRecord: UserDoc | null = await usersCollection().findOne<UserDoc>(
+    { $or: [{ google_id: googleId }, { email }] },
+    { projection: { _id: 0 } }
+  );
 
   if (!userRecord) {
     const id = `usr_${randomUUID()}`;
+    const newDoc = buildNewUserDoc({
+      id,
+      name,
+      email,
+      avatar_url: avatarUrl,
+      auth_provider: 'google',
+      google_id: googleId,
+    });
     try {
-      const inserted = await query<DbUser>(
-        `INSERT INTO users (id, name, email, avatar_url, auth_provider, google_id)
-         VALUES ($1, $2, $3, $4, 'google', $5) RETURNING *`,
-        [id, name, email, avatarUrl, googleId]
-      );
-      userRecord = inserted.rows[0];
+      await usersCollection().insertOne(newDoc);
+      userRecord = newDoc;
     } catch (error) {
-      if (isUniqueViolation(error)) throw new AuthError('This Google account is already linked to another user', 409);
+      if (isDuplicateKeyError(error)) throw new AuthError('This Google account is already linked to another user', 409);
       throw error;
     }
   } else if (userRecord.google_id && userRecord.google_id !== googleId) {
     throw new AuthError('This email is already linked to a different Google account', 409);
   } else if (!userRecord.google_id) {
-    const updated = await query<DbUser>(
-      `UPDATE users SET google_id = $1, avatar_url = COALESCE(avatar_url, $2), updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3 RETURNING *`,
-      [googleId, avatarUrl, userRecord.id]
+    const setFields: Partial<UserDoc> = {
+      google_id: googleId,
+      updated_at: new Date(),
+    };
+    if (!userRecord.avatar_url && avatarUrl) {
+      setFields.avatar_url = avatarUrl;
+    }
+    const updated = await usersCollection().findOneAndUpdate(
+      { id: userRecord.id },
+      { $set: setFields },
+      { returnDocument: 'after', projection: { _id: 0 } }
     );
-    userRecord = updated.rows[0];
+    if (!updated) throw new AuthError('User not found', 404);
+    userRecord = updated;
   }
 
   const user = sanitizeUser(userRecord);
@@ -182,19 +199,21 @@ export interface OnboardingInput {
 }
 
 export async function updateOnboarding(userId: string, params: OnboardingInput): Promise<UserProfile> {
-  const result = await query<DbUser>(
-    `UPDATE users
-     SET mode_preference = $1, pace_min_per_km = $2, preferred_distance_km = $3,
-         preferred_time_slot = $4, running_vibe = $5, onboarding_completed = true,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE id = $6 RETURNING *`,
-    [params.mode_preference, params.pace_min_per_km, params.preferred_distance_km, params.preferred_time_slot, params.running_vibe, userId]
+  const updated = await usersCollection().findOneAndUpdate(
+    { id: userId },
+    {
+      $set: {
+        mode_preference: params.mode_preference,
+        pace_min_per_km: params.pace_min_per_km,
+        preferred_distance_km: params.preferred_distance_km,
+        preferred_time_slot: params.preferred_time_slot,
+        running_vibe: params.running_vibe,
+        onboarding_completed: true,
+        updated_at: new Date(),
+      },
+    },
+    { returnDocument: 'after', projection: { _id: 0 } }
   );
-  const user = result.rows[0];
-  if (!user) throw new AuthError('User not found', 404);
-  return sanitizeUser(user);
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
+  if (!updated) throw new AuthError('User not found', 404);
+  return sanitizeUser(updated);
 }

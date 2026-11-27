@@ -1,7 +1,7 @@
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { verifyToken } from '../services/auth.service';
-import { query } from '../db';
+import { invitesCollection, usersCollection } from '../db';
 import { sendChatMessage } from '../services/chats.service';
 
 interface AuthenticatedSocket extends WebSocket {
@@ -44,13 +44,12 @@ export function setupWebSocketServer(server: http.Server): WebSocketServer {
       }
 
       // 2. Verify authorization for invite
-      const inviteRes = await query<any>('SELECT * FROM run_invites WHERE id = $1', [inviteId]);
-      if (inviteRes.rows.length === 0) {
+      const invite = await invitesCollection().findOne({ id: inviteId }, { projection: { _id: 0 } });
+      if (!invite) {
         ws.close(4404, 'Invite not found');
         return;
       }
 
-      const invite = inviteRes.rows[0];
       if (invite.sender_id !== userId && invite.receiver_id !== userId) {
         ws.close(4403, 'Unauthorized for this invite room');
         return;
@@ -62,8 +61,8 @@ export function setupWebSocketServer(server: http.Server): WebSocketServer {
       }
 
       // 3. Get user name
-      const userRes = await query<{ name: string }>('SELECT name FROM users WHERE id = $1', [userId]);
-      const userName = userRes.rows[0]?.name || 'Runner';
+      const user = await usersCollection().findOne({ id: userId }, { projection: { _id: 0, name: 1 } });
+      const userName = user?.name || 'Runner';
 
       ws.userId = userId;
       ws.userName = userName;
@@ -175,6 +174,12 @@ export function setupWebSocketServer(server: http.Server): WebSocketServer {
       socket.ping();
     });
   }, 30000);
+  pingInterval.unref?.();
+
+  server.on('close', () => {
+    clearInterval(pingInterval);
+    wss.close();
+  });
 
   wss.on('close', () => {
     clearInterval(pingInterval);

@@ -41,7 +41,7 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
+exampledko
 
 # generated native folders
 /ios
@@ -49,5 +49,3 @@ example
 
 # local storage & superpowers
 .superpowers/
-.pglite-data/
-server/.pglite-data/

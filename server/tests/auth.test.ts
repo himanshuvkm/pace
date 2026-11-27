@@ -6,7 +6,7 @@ describe('Auth Endpoints', () => {
   let app: any;
 
   beforeAll(async () => {
-    process.env.DATABASE_DIR = 'memory://';
+    process.env.MONGODB_URI = 'memory://';
     process.env.JWT_SECRET = 'test-jwt-secret';
     await initDb();
     app = createApp();

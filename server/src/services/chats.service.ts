@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { query } from '../db';
+import { chatMessagesCollection, invitesCollection, usersCollection } from '../db';
 import { sendPushNotification } from './notifications.service';
 
 export interface ChatMessage {
@@ -13,14 +13,13 @@ export interface ChatMessage {
 }
 
 export async function getChatMessages(userId: string, inviteId: string): Promise<ChatMessage[]> {
-  const inviteRes = await query<any>('SELECT * FROM run_invites WHERE id = $1', [inviteId]);
-  if (inviteRes.rows.length === 0) {
+  const invite = await invitesCollection().findOne({ id: inviteId }, { projection: { _id: 0 } });
+  if (!invite) {
     const error = new Error('Rendezvous invite not found');
     (error as any).status = 404;
     throw error;
   }
 
-  const invite = inviteRes.rows[0];
   if (invite.sender_id !== userId && invite.receiver_id !== userId) {
     const error = new Error('You are not authorized to view messages for this invite');
     (error as any).status = 403;
@@ -33,17 +32,31 @@ export async function getChatMessages(userId: string, inviteId: string): Promise
     throw error;
   }
 
-  const messagesRes = await query<any>(
-    `SELECT m.id, m.invite_id, m.sender_id, m.content, m.sent_at,
-            u.name as sender_name, u.avatar_url as sender_avatar
-     FROM chat_messages m
-     JOIN users u ON m.sender_id = u.id
-     WHERE m.invite_id = $1
-     ORDER BY m.sent_at ASC`,
-    [inviteId]
-  );
+  const messages = await chatMessagesCollection()
+    .find({ invite_id: inviteId }, { projection: { _id: 0 } })
+    .sort({ sent_at: 1 })
+    .toArray();
 
-  return messagesRes.rows;
+  if (messages.length === 0) return [];
+
+  const senderIds = Array.from(new Set(messages.map((m) => m.sender_id)));
+  const senders = await usersCollection()
+    .find({ id: { $in: senderIds } }, { projection: { _id: 0, id: 1, name: 1, avatar_url: 1 } })
+    .toArray();
+  const senderMap = new Map(senders.map((u) => [u.id, u]));
+
+  return messages.map((m) => {
+    const sender = senderMap.get(m.sender_id);
+    return {
+      id: m.id,
+      invite_id: m.invite_id,
+      sender_id: m.sender_id,
+      content: m.content,
+      sent_at: m.sent_at.toISOString(),
+      sender_name: sender?.name,
+      sender_avatar: sender?.avatar_url ?? null,
+    };
+  });
 }
 
 export async function sendChatMessage(
@@ -58,14 +71,13 @@ export async function sendChatMessage(
     throw error;
   }
 
-  const inviteRes = await query<any>('SELECT * FROM run_invites WHERE id = $1', [inviteId]);
-  if (inviteRes.rows.length === 0) {
+  const invite = await invitesCollection().findOne({ id: inviteId }, { projection: { _id: 0 } });
+  if (!invite) {
     const error = new Error('Rendezvous invite not found');
     (error as any).status = 404;
     throw error;
   }
 
-  const invite = inviteRes.rows[0];
   if (invite.sender_id !== userId && invite.receiver_id !== userId) {
     const error = new Error('You are not authorized to post messages to this invite');
     (error as any).status = 403;
@@ -79,19 +91,21 @@ export async function sendChatMessage(
   }
 
   const id = crypto.randomUUID();
-  const insertRes = await query<any>(
-    `INSERT INTO chat_messages (id, invite_id, sender_id, content)
-     VALUES ($1, $2, $3, $4)
-     RETURNING *`,
-    [id, inviteId, userId, trimmed]
+  const sentAt = new Date();
+  await chatMessagesCollection().insertOne({
+    id,
+    invite_id: inviteId,
+    sender_id: userId,
+    content: trimmed,
+    sent_at: sentAt,
+  });
+
+  const sender = await usersCollection().findOne(
+    { id: userId },
+    { projection: { _id: 0, name: 1, avatar_url: 1 } }
   );
 
-  const senderRes = await query<{ name: string; avatar_url: string | null }>(
-    'SELECT name, avatar_url FROM users WHERE id = $1',
-    [userId]
-  );
-
-  const senderName = senderRes.rows[0]?.name || 'Runner';
+  const senderName = sender?.name || 'Runner';
   const otherUserId = invite.sender_id === userId ? invite.receiver_id : invite.sender_id;
 
   // Send push notification to the chat partner
@@ -102,8 +116,12 @@ export async function sendChatMessage(
   });
 
   return {
-    ...insertRes.rows[0],
+    id,
+    invite_id: inviteId,
+    sender_id: userId,
+    content: trimmed,
+    sent_at: sentAt.toISOString(),
     sender_name: senderName,
-    sender_avatar: senderRes.rows[0]?.avatar_url,
+    sender_avatar: sender?.avatar_url ?? null,
   };
 }

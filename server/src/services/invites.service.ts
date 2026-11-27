@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { query } from '../db';
+import { invitesCollection, usersCollection, chatMessagesCollection, type RunInviteDoc } from '../db';
 import { sendPushNotification } from './notifications.service';
 
 export interface CreateInviteInput {
@@ -49,6 +49,30 @@ export interface RendezvousInvite {
   };
 }
 
+function serializeInvite(doc: RunInviteDoc): RendezvousInvite {
+  return {
+    id: doc.id,
+    sender_id: doc.sender_id,
+    receiver_id: doc.receiver_id,
+    run_mode: doc.run_mode,
+    target_date: doc.target_date,
+    target_time: doc.target_time,
+    meeting_spot_name: doc.meeting_spot_name,
+    meeting_lat: Number(doc.meeting_lat),
+    meeting_lng: Number(doc.meeting_lng),
+    planned_distance_km: Number(doc.planned_distance_km),
+    post_run_plan: doc.post_run_plan,
+    route_id: doc.route_id,
+    status: doc.status,
+    sender_arrived: Boolean(doc.sender_arrived),
+    receiver_arrived: Boolean(doc.receiver_arrived),
+    sender_arrived_at: doc.sender_arrived_at ? doc.sender_arrived_at.toISOString() : null,
+    receiver_arrived_at: doc.receiver_arrived_at ? doc.receiver_arrived_at.toISOString() : null,
+    created_at: doc.created_at.toISOString(),
+    updated_at: doc.updated_at.toISOString(),
+  };
+}
+
 export async function createInvite(
   senderId: string,
   input: CreateInviteInput
@@ -59,39 +83,47 @@ export async function createInvite(
     throw error;
   }
 
-  const receiverCheck = await query('SELECT id FROM users WHERE id = $1', [input.receiver_id]);
-  if (receiverCheck.rows.length === 0) {
+  const receiverCheck = await usersCollection().findOne(
+    { id: input.receiver_id },
+    { projection: { _id: 0, id: 1 } }
+  );
+  if (!receiverCheck) {
     const error = new Error('Recipient runner not found');
     (error as any).status = 404;
     throw error;
   }
 
-  const senderUser = await query<{ name: string }>('SELECT name FROM users WHERE id = $1', [senderId]);
-  const senderName = senderUser.rows[0]?.name || 'A runner';
+  const senderUser = await usersCollection().findOne(
+    { id: senderId },
+    { projection: { _id: 0, name: 1 } }
+  );
+  const senderName = senderUser?.name || 'A runner';
 
   const id = crypto.randomUUID();
-  const res = await query<any>(
-    `INSERT INTO run_invites (
-      id, sender_id, receiver_id, run_mode, target_date, target_time,
-      meeting_spot_name, meeting_lat, meeting_lng, planned_distance_km,
-      post_run_plan, route_id, status, sender_arrived, receiver_arrived
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', false, false)
-    RETURNING *`,
-    [
-      id,
-      senderId,
-      input.receiver_id,
-      input.run_mode || 'pace_partner',
-      input.target_date,
-      input.target_time,
-      input.meeting_spot_name,
-      input.meeting_lat,
-      input.meeting_lng,
-      input.planned_distance_km || 5.0,
-      input.post_run_plan || null,
-      input.route_id || null,
-    ]
-  );
+  const now = new Date();
+  const doc: RunInviteDoc = {
+    id,
+    sender_id: senderId,
+    receiver_id: input.receiver_id,
+    run_mode: input.run_mode || 'pace_partner',
+    target_date: input.target_date,
+    target_time: input.target_time,
+    meeting_spot_name: input.meeting_spot_name,
+    meeting_lat: input.meeting_lat,
+    meeting_lng: input.meeting_lng,
+    planned_distance_km: input.planned_distance_km || 5.0,
+    post_run_plan: input.post_run_plan || null,
+    route_id: input.route_id || null,
+    status: 'pending',
+    sender_arrived: false,
+    receiver_arrived: false,
+    sender_arrived_at: null,
+    receiver_arrived_at: null,
+    created_at: now,
+    updated_at: now,
+  };
+
+  await invitesCollection().insertOne(doc);
 
   // Trigger push notification to recipient
   void sendPushNotification(input.receiver_id, {
@@ -100,65 +132,61 @@ export async function createInvite(
     data: { type: 'new_invite', inviteId: id },
   });
 
-  return res.rows[0];
+  return serializeInvite(doc);
 }
 
 export async function getInvites(
   userId: string,
   filter: 'incoming' | 'outgoing' | 'all' = 'all'
 ): Promise<RendezvousInvite[]> {
-  let whereClause = '(i.sender_id = $1 OR i.receiver_id = $1)';
+  let queryFilter: Record<string, unknown> = {
+    $or: [{ sender_id: userId }, { receiver_id: userId }],
+  };
   if (filter === 'incoming') {
-    whereClause = 'i.receiver_id = $1';
+    queryFilter = { receiver_id: userId };
   } else if (filter === 'outgoing') {
-    whereClause = 'i.sender_id = $1';
+    queryFilter = { sender_id: userId };
   }
 
-  const res = await query<any>(
-    `SELECT i.*,
-            s.name as sender_name, s.avatar_url as sender_avatar, s.pace_min_per_km as sender_pace,
-            r.name as receiver_name, r.avatar_url as receiver_avatar, r.pace_min_per_km as receiver_pace
-     FROM run_invites i
-     JOIN users s ON i.sender_id = s.id
-     JOIN users r ON i.receiver_id = r.id
-     WHERE ${whereClause}
-     ORDER BY i.created_at DESC`,
-    [userId]
-  );
+  const inviteDocs = await invitesCollection()
+    .find(queryFilter, { projection: { _id: 0 } })
+    .sort({ created_at: -1 })
+    .toArray();
 
-  return res.rows.map((row) => ({
-    id: row.id,
-    sender_id: row.sender_id,
-    receiver_id: row.receiver_id,
-    run_mode: row.run_mode,
-    target_date: row.target_date,
-    target_time: row.target_time,
-    meeting_spot_name: row.meeting_spot_name,
-    meeting_lat: Number(row.meeting_lat),
-    meeting_lng: Number(row.meeting_lng),
-    planned_distance_km: Number(row.planned_distance_km),
-    post_run_plan: row.post_run_plan,
-    route_id: row.route_id,
-    status: row.status,
-    sender_arrived: Boolean(row.sender_arrived),
-    receiver_arrived: Boolean(row.receiver_arrived),
-    sender_arrived_at: row.sender_arrived_at,
-    receiver_arrived_at: row.receiver_arrived_at,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-    sender: {
-      id: row.sender_id,
-      name: row.sender_name,
-      avatar_url: row.sender_avatar,
-      pace_min_per_km: Number(row.sender_pace),
-    },
-    receiver: {
-      id: row.receiver_id,
-      name: row.receiver_name,
-      avatar_url: row.receiver_avatar,
-      pace_min_per_km: Number(row.receiver_pace),
-    },
-  }));
+  if (inviteDocs.length === 0) return [];
+
+  const userIds = Array.from(
+    new Set(inviteDocs.flatMap((inv) => [inv.sender_id, inv.receiver_id]))
+  );
+  const users = await usersCollection()
+    .find(
+      { id: { $in: userIds } },
+      { projection: { _id: 0, id: 1, name: 1, avatar_url: 1, pace_min_per_km: 1 } }
+    )
+    .toArray();
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  return inviteDocs
+    .filter((row) => userMap.has(row.sender_id) && userMap.has(row.receiver_id))
+    .map((row) => {
+      const sender = userMap.get(row.sender_id)!;
+      const receiver = userMap.get(row.receiver_id)!;
+      return {
+        ...serializeInvite(row),
+        sender: {
+          id: sender.id,
+          name: sender.name,
+          avatar_url: sender.avatar_url,
+          pace_min_per_km: Number(sender.pace_min_per_km),
+        },
+        receiver: {
+          id: receiver.id,
+          name: receiver.name,
+          avatar_url: receiver.avatar_url,
+          pace_min_per_km: Number(receiver.pace_min_per_km),
+        },
+      };
+    });
 }
 
 export async function updateInviteStatus(
@@ -166,22 +194,26 @@ export async function updateInviteStatus(
   inviteId: string,
   newStatus: 'accepted' | 'declined' | 'completed' | 'arrived_at_spot'
 ): Promise<RendezvousInvite> {
-  const check = await query<any>(
-    `SELECT i.*, s.name as sender_name, r.name as receiver_name
-     FROM run_invites i
-     JOIN users s ON i.sender_id = s.id
-     JOIN users r ON i.receiver_id = r.id
-     WHERE i.id = $1`,
-    [inviteId]
+  const invite = await invitesCollection().findOne(
+    { id: inviteId },
+    { projection: { _id: 0 } }
   );
 
-  if (check.rows.length === 0) {
+  if (!invite) {
     const error = new Error('Invite not found');
     (error as any).status = 404;
     throw error;
   }
 
-  const invite = check.rows[0];
+  const participants = await usersCollection()
+    .find(
+      { id: { $in: [invite.sender_id, invite.receiver_id] } },
+      { projection: { _id: 0, id: 1, name: 1 } }
+    )
+    .toArray();
+  const participantNames = new Map(participants.map((p) => [p.id, p.name]));
+  const senderName = participantNames.get(invite.sender_id) || 'Runner';
+  const receiverName = participantNames.get(invite.receiver_id) || 'Runner';
 
   if (newStatus === 'accepted' || newStatus === 'declined') {
     if (invite.receiver_id !== userId) {
@@ -195,29 +227,28 @@ export async function updateInviteStatus(
       throw error;
     }
 
-    const updated = await query<any>(
-      `UPDATE run_invites
-       SET status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2
-       RETURNING *`,
-      [newStatus, inviteId]
+    const updated = await invitesCollection().findOneAndUpdate(
+      { id: inviteId },
+      { $set: { status: newStatus, updated_at: new Date() } },
+      { returnDocument: 'after', projection: { _id: 0 } }
     );
+    if (!updated) throw new Error('Invite not found');
 
     if (newStatus === 'accepted') {
       void sendPushNotification(invite.sender_id, {
         title: 'Rendezvous Accepted! 🚀',
-        body: `${invite.receiver_name} accepted your proposal for ${invite.meeting_spot_name}!`,
+        body: `${receiverName} accepted your proposal for ${invite.meeting_spot_name}!`,
         data: { type: 'invite_accepted', inviteId },
       });
     } else {
       void sendPushNotification(invite.sender_id, {
         title: 'Rendezvous Update',
-        body: `${invite.receiver_name} was unable to accept the run proposal.`,
+        body: `${receiverName} was unable to accept the run proposal.`,
         data: { type: 'invite_declined', inviteId },
       });
     }
 
-    return updated.rows[0];
+    return serializeInvite(updated);
   }
 
   if (newStatus === 'arrived_at_spot') {
@@ -234,21 +265,25 @@ export async function updateInviteStatus(
 
     const isSender = invite.sender_id === userId;
     const partnerId = isSender ? invite.receiver_id : invite.sender_id;
-    const myName = isSender ? invite.sender_name : invite.receiver_name;
+    const myName = isSender ? senderName : receiverName;
+    const now = new Date();
 
-    const arrivalField = isSender ? 'sender_arrived' : 'receiver_arrived';
-    const arrivalTimeField = isSender ? 'sender_arrived_at' : 'receiver_arrived_at';
+    const arrivalUpdate: Partial<RunInviteDoc> = isSender
+      ? { sender_arrived: true, sender_arrived_at: now }
+      : { receiver_arrived: true, receiver_arrived_at: now };
 
-    const updated = await query<any>(
-      `UPDATE run_invites
-       SET status = 'arrived_at_spot',
-           ${arrivalField} = true,
-           ${arrivalTimeField} = CURRENT_TIMESTAMP,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1
-       RETURNING *`,
-      [inviteId]
+    const updated = await invitesCollection().findOneAndUpdate(
+      { id: inviteId },
+      {
+        $set: {
+          status: 'arrived_at_spot',
+          ...arrivalUpdate,
+          updated_at: now,
+        },
+      },
+      { returnDocument: 'after', projection: { _id: 0 } }
     );
+    if (!updated) throw new Error('Invite not found');
 
     // Notify partner immediately via push notification
     void sendPushNotification(partnerId, {
@@ -258,14 +293,15 @@ export async function updateInviteStatus(
     });
 
     // Insert an automated announcement message in chat
-    const chatMsgId = crypto.randomUUID();
-    await query(
-      `INSERT INTO chat_messages (id, invite_id, sender_id, content)
-       VALUES ($1, $2, $3, $4)`,
-      [chatMsgId, inviteId, userId, `📍 I have arrived at ${invite.meeting_spot_name}!`]
-    );
+    await chatMessagesCollection().insertOne({
+      id: crypto.randomUUID(),
+      invite_id: inviteId,
+      sender_id: userId,
+      content: `📍 I have arrived at ${invite.meeting_spot_name}!`,
+      sent_at: now,
+    });
 
-    return updated.rows[0];
+    return serializeInvite(updated);
   }
 
   if (newStatus === 'completed') {
@@ -280,13 +316,12 @@ export async function updateInviteStatus(
       throw error;
     }
 
-    const updated = await query<any>(
-      `UPDATE run_invites
-       SET status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2
-       RETURNING *`,
-      [newStatus, inviteId]
+    const updated = await invitesCollection().findOneAndUpdate(
+      { id: inviteId },
+      { $set: { status: newStatus, updated_at: new Date() } },
+      { returnDocument: 'after', projection: { _id: 0 } }
     );
+    if (!updated) throw new Error('Invite not found');
 
     const partnerId = invite.sender_id === userId ? invite.receiver_id : invite.sender_id;
     void sendPushNotification(partnerId, {
@@ -295,7 +330,7 @@ export async function updateInviteStatus(
       data: { type: 'run_completed', inviteId },
     });
 
-    return updated.rows[0];
+    return serializeInvite(updated);
   }
 
   const error = new Error('Invalid status update');

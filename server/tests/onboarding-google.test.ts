@@ -8,7 +8,7 @@ describe('Google Auth & Onboarding', () => {
   let token: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_DIR = 'memory://';
+    process.env.MONGODB_URI = 'memory://';
     process.env.JWT_SECRET = 'test-jwt-secret';
     process.env.GOOGLE_CLIENT_ID = 'test-google-client-id';
     await initDb();

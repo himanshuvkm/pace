@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { query } from '../db';
+import { routesCollection, type RouteWaypoint } from '../db';
 
 export interface RunningRoute {
   id: string;
@@ -10,7 +10,7 @@ export interface RunningRoute {
   surface_type: string;
   elevation_gain_m: number;
   location_name: string;
-  waypoints: any[];
+  waypoints: RouteWaypoint[];
   is_public: boolean;
   created_at: string;
 }
@@ -22,18 +22,17 @@ export interface CreateRouteInput {
   surface_type?: string;
   elevation_gain_m?: number;
   location_name: string;
-  waypoints?: any[];
+  waypoints?: RouteWaypoint[];
   is_public?: boolean;
 }
 
 export async function getRoutes(): Promise<RunningRoute[]> {
-  const res = await query<any>(
-    `SELECT * FROM routes
-     WHERE is_public = true
-     ORDER BY created_at DESC`
-  );
+  const rows = await routesCollection()
+    .find({ is_public: true }, { projection: { _id: 0 } })
+    .sort({ created_at: -1 })
+    .toArray();
 
-  return res.rows.map((row) => ({
+  return rows.map((row) => ({
     id: row.id,
     creator_id: row.creator_id,
     title: row.title,
@@ -42,9 +41,9 @@ export async function getRoutes(): Promise<RunningRoute[]> {
     surface_type: row.surface_type || 'road',
     elevation_gain_m: Number(row.elevation_gain_m || 0),
     location_name: row.location_name,
-    waypoints: typeof row.waypoints === 'string' ? JSON.parse(row.waypoints) : (row.waypoints || []),
+    waypoints: Array.isArray(row.waypoints) ? row.waypoints : [],
     is_public: row.is_public,
-    created_at: row.created_at,
+    created_at: row.created_at.toISOString(),
   }));
 }
 
@@ -53,31 +52,34 @@ export async function createRoute(
   input: CreateRouteInput
 ): Promise<RunningRoute> {
   const id = crypto.randomUUID();
-  const res = await query<any>(
-    `INSERT INTO routes (
-      id, creator_id, title, description, distance_km,
-      surface_type, elevation_gain_m, location_name, waypoints, is_public
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-    RETURNING *`,
-    [
-      id,
-      creatorId,
-      input.title,
-      input.description || '',
-      input.distance_km,
-      input.surface_type || 'road',
-      input.elevation_gain_m || 20,
-      input.location_name,
-      JSON.stringify(input.waypoints || []),
-      input.is_public ?? true,
-    ]
-  );
+  const createdAt = new Date();
+  const doc = {
+    id,
+    creator_id: creatorId,
+    title: input.title,
+    description: input.description || '',
+    distance_km: input.distance_km,
+    surface_type: input.surface_type || 'road',
+    elevation_gain_m: input.elevation_gain_m || 20,
+    location_name: input.location_name,
+    waypoints: Array.isArray(input.waypoints) ? input.waypoints : [],
+    is_public: input.is_public ?? true,
+    created_at: createdAt,
+  };
 
-  const row = res.rows[0];
+  await routesCollection().insertOne({ ...doc });
+
   return {
-    ...row,
-    distance_km: Number(row.distance_km),
-    elevation_gain_m: Number(row.elevation_gain_m),
-    waypoints: typeof row.waypoints === 'string' ? JSON.parse(row.waypoints) : row.waypoints,
+    id: doc.id,
+    creator_id: doc.creator_id,
+    title: doc.title,
+    description: doc.description,
+    distance_km: Number(doc.distance_km),
+    surface_type: doc.surface_type,
+    elevation_gain_m: Number(doc.elevation_gain_m),
+    location_name: doc.location_name,
+    waypoints: doc.waypoints,
+    is_public: doc.is_public,
+    created_at: createdAt.toISOString(),
   };
 }

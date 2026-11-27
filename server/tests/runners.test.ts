@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { initDb, closeDb, query } from '../src/db';
+import { initDb, closeDb, usersCollection } from '../src/db';
 import { calculatePaceScore, haversineDistanceKm } from '../src/services/runners.service';
 
 describe('Runners & Discovery Endpoints', () => {
@@ -9,7 +9,7 @@ describe('Runners & Discovery Endpoints', () => {
   let userId: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_DIR = 'memory://';
+    process.env.MONGODB_URI = 'memory://';
     process.env.JWT_SECRET = 'test-jwt-secret';
     await initDb();
     app = createApp();
@@ -33,35 +33,81 @@ describe('Runners & Discovery Endpoints', () => {
         running_vibe: ['#MorningMiles'],
       });
 
-    // Create a nearby Pace Partner (Pace 5.15 min/km => delta 0.15 => score 97%)
-    await query(
-      `INSERT INTO users (
-        id, email, name, onboarding_completed, mode_preference,
-        pace_min_per_km, preferred_distance_km, preferred_time_slot,
-        last_lat, last_lng, auth_provider
-      ) VALUES ($1, $2, $3, true, 'pace_partner', 5.15, 6.0, 'morning', 28.6200, 77.2100, 'local')`,
-      ['runner-pace-near', 'pace@test.com', 'Fast Partner']
-    );
-
-    // Create a nearby Running Date (Pace 5.5 min/km => delta 0.5 => score 90%)
-    await query(
-      `INSERT INTO users (
-        id, email, name, onboarding_completed, mode_preference,
-        pace_min_per_km, preferred_distance_km, preferred_time_slot,
-        last_lat, last_lng, auth_provider
-      ) VALUES ($1, $2, $3, true, 'running_date', 5.50, 4.0, 'morning', 28.6180, 77.2120, 'local')`,
-      ['runner-date-near', 'date@test.com', 'Social Partner']
-    );
-
-    // Create a faraway runner (>50km away)
-    await query(
-      `INSERT INTO users (
-        id, email, name, onboarding_completed, mode_preference,
-        pace_min_per_km, preferred_distance_km, preferred_time_slot,
-        last_lat, last_lng, auth_provider
-      ) VALUES ($1, $2, $3, true, 'both', 5.0, 5.0, 'morning', 29.5000, 78.5000, 'local')`,
-      ['runner-far', 'far@test.com', 'Far Runner']
-    );
+    const now = new Date();
+    await usersCollection().insertMany([
+      {
+        id: 'runner-pace-near',
+        email: 'pace@test.com',
+        password_hash: null,
+        name: 'Fast Partner',
+        avatar_url: null,
+        auth_provider: 'local',
+        google_id: null,
+        onboarding_completed: true,
+        bio: '',
+        gender: '',
+        mode_preference: 'pace_partner',
+        pace_min_per_km: 5.15,
+        preferred_distance_km: 6.0,
+        preferred_time_slot: 'morning',
+        running_vibe: [],
+        streak_count: 1,
+        last_lat: 28.6200,
+        last_lng: 77.2100,
+        emergency_contact: '',
+        push_token: null,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: 'runner-date-near',
+        email: 'date@test.com',
+        password_hash: null,
+        name: 'Social Partner',
+        avatar_url: null,
+        auth_provider: 'local',
+        google_id: null,
+        onboarding_completed: true,
+        bio: '',
+        gender: '',
+        mode_preference: 'running_date',
+        pace_min_per_km: 5.50,
+        preferred_distance_km: 4.0,
+        preferred_time_slot: 'morning',
+        running_vibe: [],
+        streak_count: 1,
+        last_lat: 28.6180,
+        last_lng: 77.2120,
+        emergency_contact: '',
+        push_token: null,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: 'runner-far',
+        email: 'far@test.com',
+        password_hash: null,
+        name: 'Far Runner',
+        avatar_url: null,
+        auth_provider: 'local',
+        google_id: null,
+        onboarding_completed: true,
+        bio: '',
+        gender: '',
+        mode_preference: 'both',
+        pace_min_per_km: 5.0,
+        preferred_distance_km: 5.0,
+        preferred_time_slot: 'morning',
+        running_vibe: [],
+        streak_count: 1,
+        last_lat: 29.5000,
+        last_lng: 78.5000,
+        emergency_contact: '',
+        push_token: null,
+        created_at: now,
+        updated_at: now,
+      },
+    ]);
   });
 
   afterAll(async () => {
