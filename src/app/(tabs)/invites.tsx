@@ -9,6 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Radius } from '@/constants/theme';
 import { RendezvousContract } from '@/types/invite';
 import { useRunMode } from '@/context/mode-context';
 import { useAuth } from '@/context/auth-context';
@@ -31,6 +33,7 @@ function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: numbe
 
 export default function InvitesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { theme } = useRunMode();
   const { coords, isGpsActive } = useUserLocation();
@@ -129,7 +132,7 @@ export default function InvitesScreen() {
   return (
     <View style={styles.container}>
       {/* Top Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <Text style={[styles.kicker, { color: theme.primary }]}>RENDEZVOUS INBOX</Text>
         <Text style={styles.title}>Run Proposals</Text>
 
@@ -392,14 +395,14 @@ const styles = StyleSheet.create({
   segmentedControl: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 14,
+    borderRadius: Radius.control,
     padding: 3,
     marginTop: 12,
   },
   segmentBtn: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 11,
+    borderRadius: Radius.button,
     alignItems: 'center',
   },
   segmentBtnActive: {
@@ -540,7 +543,7 @@ const styles = StyleSheet.create({
   checkInBtn: {
     backgroundColor: '#0F172A',
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     alignItems: 'center',
   },
   checkInBtnText: {
@@ -558,7 +561,7 @@ const styles = StyleSheet.create({
   },
   acceptBtn: {
     flex: 2,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
   },
@@ -569,7 +572,7 @@ const styles = StyleSheet.create({
   },
   declineBtn: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
     backgroundColor: '#F1F5F9',
@@ -584,7 +587,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   chatBtn: {
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
   },
@@ -599,7 +602,7 @@ const styles = StyleSheet.create({
   },
   beaconBtn: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 9,
     alignItems: 'center',
     backgroundColor: '#FEE2E2',
@@ -613,7 +616,7 @@ const styles = StyleSheet.create({
   },
   completeBtn: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 9,
     alignItems: 'center',
     backgroundColor: '#F1F5F9',

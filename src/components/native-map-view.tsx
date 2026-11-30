@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import MapView, { Marker, Circle, Callout } from 'react-native-maps';
+import { Radius } from '@/constants/theme';
 import { Runner } from '@/types/runner';
 import { useRunMode } from '@/context/mode-context';
 
@@ -306,7 +307,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   calloutInviteBtn: {
-    borderRadius: 8,
+    borderRadius: Radius.button,
     paddingVertical: 6,
     alignItems: 'center',
   },

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Radius } from '@/constants/theme';
 import { Runner } from '@/types/runner';
 import { useRunMode } from '@/context/mode-context';
 
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   inviteButton: {
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
     marginTop: 14,

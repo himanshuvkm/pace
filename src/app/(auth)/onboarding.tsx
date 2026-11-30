@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { authColors } from '@/components/auth-shell';
+import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import type { OnboardingParams } from '@/types/auth';
 
@@ -44,7 +46,8 @@ export default function OnboardingScreen() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <SafeAreaView style={styles.page} edges={['top']}>
+      <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.eyebrow}>ONE QUICK STEP</Text>
       <Text style={styles.title}>Set your running rhythm</Text>
       <Text style={styles.subtitle}>Welcome, {user?.name?.split(' ')[0] ?? 'runner'}. You can change these preferences later.</Text>
@@ -80,7 +83,8 @@ export default function OnboardingScreen() {
       <Pressable accessibilityRole="button" disabled={loading} onPress={finish} style={({ pressed }) => [styles.submit, pressed && styles.pressed, loading && styles.disabled]}>
         {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save and continue</Text>}
       </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -98,14 +102,14 @@ function Chips({ values, selected, onSelect }: { values: string[]; selected: str
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: authColors.background },
-  content: { paddingHorizontal: 20, paddingTop: 52, paddingBottom: 40, width: '100%', maxWidth: 600, alignSelf: 'center' },
+  content: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 40, width: '100%', maxWidth: 600, alignSelf: 'center' },
   eyebrow: { color: authColors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 2 },
   title: { color: authColors.text, fontSize: 29, lineHeight: 36, fontWeight: '800', marginTop: 10 },
   subtitle: { color: authColors.muted, fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 24 },
   section: { borderRadius: 16, backgroundColor: authColors.surface, borderWidth: 1, borderColor: authColors.border, padding: 16, marginBottom: 14 },
   sectionTitle: { color: authColors.text, fontSize: 15, fontWeight: '700', marginBottom: 13 },
   modeList: { gap: 8 },
-  choice: { minHeight: 64, borderWidth: 1, borderColor: authColors.border, borderRadius: 12, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center' },
+  choice: { minHeight: 64, borderWidth: 1, borderColor: authColors.border, borderRadius: Radius.button, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center' },
   choiceSelected: { borderColor: authColors.accent, backgroundColor: '#F4F2FF' },
   choiceCopy: { flex: 1 },
   choiceTitle: { color: authColors.text, fontWeight: '700', fontSize: 14 },
@@ -113,12 +117,12 @@ const styles = StyleSheet.create({
   radio: { width: 19, height: 19, borderRadius: 10, borderWidth: 1.5, borderColor: '#A1A1AA' },
   radioSelected: { borderWidth: 6, borderColor: authColors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 20, borderWidth: 1, borderColor: authColors.border, paddingHorizontal: 12, paddingVertical: 9 },
+  chip: { borderRadius: Radius.button, borderWidth: 1, borderColor: authColors.border, paddingHorizontal: 12, paddingVertical: 9 },
   chipSelected: { borderColor: authColors.accent, backgroundColor: '#F4F2FF' },
   chipText: { color: authColors.muted, fontSize: 13, fontWeight: '600' },
   chipTextSelected: { color: authColors.accent },
   error: { color: authColors.danger, marginVertical: 10 },
-  submit: { minHeight: 54, borderRadius: 14, backgroundColor: authColors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 3 },
+  submit: { minHeight: 54, borderRadius: Radius.button, backgroundColor: authColors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 3 },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.6 },

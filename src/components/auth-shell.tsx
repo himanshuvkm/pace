@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export const authColors = {
   accent: '#6D5CE7',
@@ -13,14 +14,16 @@ export const authColors = {
 
 export function AuthShell({ children, eyebrow = 'PACE' }: PropsWithChildren<{ eyebrow?: string }>) {
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.content}>
-          <Text style={styles.eyebrow}>{eyebrow}</Text>
-          {children}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <SafeAreaView style={styles.fill} edges={['top']}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.content}>
+            <Text style={styles.eyebrow}>{eyebrow}</Text>
+            {children}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 

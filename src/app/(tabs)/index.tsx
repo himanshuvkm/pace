@@ -8,18 +8,20 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Radius } from '@/constants/theme';
 import { Runner } from '@/types/runner';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
 import { ModeToggle } from '@/components/mode-toggle';
 import { RunnerCard } from '@/components/runner-card';
-import { RadarView } from '@/components/radar-view';
 import { SendInviteModal } from '@/components/send-invite-modal';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { MapSearchBar } from '@/components/map-search-bar';
 import { NativeMapView } from '@/components/native-map-view';
 
 export default function DiscoverScreen() {
+  const insets = useSafeAreaInsets();
   const { mode, theme } = useRunMode();
   const {
     coords,
@@ -35,7 +37,7 @@ export default function DiscoverScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [radiusKm, setRadiusKm] = useState(10);
-  const [viewMode, setViewMode] = useState<'map' | 'feed' | 'radar'>('map');
+  const [viewMode, setViewMode] = useState<'map' | 'feed'>('map');
 
   const [selectedRunner, setSelectedRunner] = useState<Runner | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -97,16 +99,17 @@ export default function DiscoverScreen() {
   return (
     <View style={styles.container}>
       {/* Top Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <View style={styles.titleRow}>
-          <Text style={[styles.kicker, { color: theme.primary }]}>{theme.kicker}</Text>
           <Text style={styles.title}>Discover Runners</Text>
         </View>
 
         {/* Dual Mode Switch */}
         <ModeToggle />
 
-        {/* Controls: Radius Filter & Feed / Map / Radar Switch */}
+        <Text style={[styles.kicker, { color: theme.primary }]}>{theme.kicker}</Text>
+
+        {/* Controls: Radius Filter & Map / Feed Switch */}
         <View style={styles.controlsRow}>
           {/* Radius Selector */}
           <View style={styles.radiusPills}>
@@ -142,14 +145,6 @@ export default function DiscoverScreen() {
               style={[styles.toggleBtn, viewMode === 'feed' && styles.toggleBtnActive]}>
               <Text style={[styles.toggleBtnText, viewMode === 'feed' && styles.toggleTextActive]}>
                 📋 Feed
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setViewMode('radar')}
-              style={[styles.toggleBtn, viewMode === 'radar' && styles.toggleBtnActive]}>
-              <Text style={[styles.toggleBtnText, viewMode === 'radar' && styles.toggleTextActive]}>
-                🎯 Radar
               </Text>
             </Pressable>
           </View>
@@ -190,16 +185,6 @@ export default function DiscoverScreen() {
             onInvite={handleOpenInvite}
             addressName={addressName}
             isGpsActive={isGpsActive}
-          />
-        </View>
-      ) : viewMode === 'radar' ? (
-        <View style={styles.radarWrapper}>
-          <RadarView
-            runners={runners}
-            userLat={coords.lat}
-            userLng={coords.lng}
-            radiusKm={radiusKm}
-            onInvite={handleOpenInvite}
           />
         </View>
       ) : (
@@ -257,12 +242,14 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E2E8F0',
   },
   titleRow: {
-    marginBottom: 4,
+    marginBottom: 2,
   },
   kicker: {
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.5,
+    textAlign: 'center',
+    marginBottom: 8,
   },
   title: {
     fontSize: 24,
@@ -273,7 +260,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 2,
   },
   radiusPills: {
     flexDirection: 'row',
@@ -282,7 +269,7 @@ const styles = StyleSheet.create({
   radiusPill: {
     paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     backgroundColor: '#F1F5F9',
@@ -298,14 +285,14 @@ const styles = StyleSheet.create({
   viewToggle: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 12,
+    borderRadius: Radius.control,
     padding: 2,
     gap: 2,
   },
   toggleBtn: {
     paddingVertical: 5,
     paddingHorizontal: 8,
-    borderRadius: 10,
+    borderRadius: Radius.button,
   },
   toggleBtnActive: {
     backgroundColor: '#FFFFFF',
@@ -347,10 +334,6 @@ const styles = StyleSheet.create({
   },
   mapWrapper: {
     flex: 1,
-  },
-  radarWrapper: {
-    flex: 1,
-    paddingHorizontal: 16,
   },
   listContent: {
     paddingHorizontal: 16,

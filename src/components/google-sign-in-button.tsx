@@ -5,6 +5,7 @@ import * as Google from 'expo-auth-session/providers/google';
 
 import { useAuth } from '@/context/auth-context';
 import { authColors } from '@/components/auth-shell';
+import { Radius } from '@/constants/theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -60,7 +61,7 @@ export function GoogleSignInButton() {
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: authColors.border, backgroundColor: authColors.surface, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 12, marginTop: 16 },
+  button: { minHeight: 52, borderRadius: Radius.button, borderWidth: 1, borderColor: authColors.border, backgroundColor: authColors.surface, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 12, marginTop: 16 },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.55 },
   google: { fontSize: 18, fontWeight: '800', color: '#4285F4' },

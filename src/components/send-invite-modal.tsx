@@ -9,7 +9,9 @@ import {
   View,
   ActivityIndicator,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Runner } from '@/types/runner';
+import { Radius } from '@/constants/theme';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
 import { MeetingSpotPickerModal, MeetingSpot, PRESET_SPOTS } from './meeting-spot-picker-modal';
@@ -42,6 +44,7 @@ export function SendInviteModal({
   onSuccess,
 }: SendInviteModalProps) {
   const { mode, theme } = useRunMode();
+  const insets = useSafeAreaInsets();
 
   const [targetDate, setTargetDate] = useState('Tomorrow Morning');
   const [targetTime, setTargetTime] = useState('06:30 AM');
@@ -99,7 +102,7 @@ export function SendInviteModal({
   return (
     <>
       <Modal visible={visible} animationType="slide" transparent>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: insets.top }]}>
           <View style={styles.sheet}>
             {/* Header */}
             <View style={styles.header}>
@@ -354,7 +357,7 @@ const styles = StyleSheet.create({
   },
   mapPickerTrigger: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -399,7 +402,7 @@ const styles = StyleSheet.create({
   changePinBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: Radius.button,
   },
   changePinBtnText: {
     color: '#FFFFFF',
@@ -415,7 +418,7 @@ const styles = StyleSheet.create({
   optionPill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 20,
+    borderRadius: Radius.button,
     backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -442,7 +445,7 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     paddingVertical: 14,
-    borderRadius: 16,
+    borderRadius: Radius.button,
     alignItems: 'center',
     marginTop: 14,
     shadowColor: '#000',

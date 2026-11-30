@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 
 interface SafetyBeaconModalProps {
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 6,
-    borderRadius: 16,
+    borderRadius: Radius.button,
     backgroundColor: '#F1F5F9',
   },
   closeBtnText: {
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   actionBtn: {
-    borderRadius: 14,
+    borderRadius: Radius.button,
     paddingVertical: 13,
     alignItems: 'center',
     marginVertical: 4,

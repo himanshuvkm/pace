@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Radius } from '@/constants/theme';
 import { useRunMode } from '@/context/mode-context';
 
 export interface LandmarkPreset {
@@ -185,7 +186,7 @@ const styles = StyleSheet.create({
   searchBtn: {
     paddingHorizontal: 14,
     height: 40,
-    borderRadius: 10,
+    borderRadius: Radius.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -200,7 +201,7 @@ const styles = StyleSheet.create({
   gpsBtn: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: Radius.button,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -261,7 +262,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 14,
+    borderRadius: Radius.button,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },

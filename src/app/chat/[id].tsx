@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
 import { useUserLocation } from '@/hooks/use-user-location';
@@ -30,6 +32,7 @@ const QUICK_PROMPTS = [
 
 export default function ChatScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { theme } = useRunMode();
@@ -138,7 +141,7 @@ export default function ChatScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* Chat Navigation Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>←</Text>
         </Pressable>
@@ -382,7 +385,7 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     padding: 8,
-    borderRadius: 20,
+    borderRadius: Radius.button,
     backgroundColor: '#F1F5F9',
   },
   backBtnText: {
@@ -420,7 +423,7 @@ const styles = StyleSheet.create({
     borderColor: '#FCA5A5',
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: Radius.button,
   },
   beaconHeaderText: {
     color: '#DC2626',
@@ -451,7 +454,7 @@ const styles = StyleSheet.create({
   },
   directionsBtn: {
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingHorizontal: 10,
     paddingVertical: 6,
     backgroundColor: '#F8FAFC',
@@ -494,7 +497,7 @@ const styles = StyleSheet.create({
   inlineCheckInBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: Radius.button,
   },
   inlineCheckInText: {
     color: '#FFFFFF',
@@ -547,7 +550,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   locationSnippetLinkBtn: {
-    borderRadius: 8,
+    borderRadius: Radius.button,
     paddingVertical: 6,
     paddingHorizontal: 8,
     alignItems: 'center',
@@ -617,7 +620,7 @@ const styles = StyleSheet.create({
   },
   shareLocationBtn: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: Radius.button,
     paddingHorizontal: 10,
     paddingVertical: 6,
     marginRight: 8,
@@ -629,7 +632,7 @@ const styles = StyleSheet.create({
   },
   promptChip: {
     backgroundColor: '#F1F5F9',
-    borderRadius: 14,
+    borderRadius: Radius.button,
     paddingHorizontal: 12,
     paddingVertical: 6,
     marginRight: 6,
@@ -664,7 +667,7 @@ const styles = StyleSheet.create({
   sendBtn: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: Radius.button,
     alignItems: 'center',
     justifyContent: 'center',
   },

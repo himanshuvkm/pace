@@ -9,12 +9,15 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Radius } from '@/constants/theme';
 import { RunningRoute } from '@/types/route';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
 
 export default function RoutesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { theme } = useRunMode();
 
   const [routes, setRoutes] = useState<RunningRoute[]>([]);
@@ -58,7 +61,7 @@ export default function RoutesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <Text style={[styles.kicker, { color: theme.primary }]}>SCENIC & POPULAR TRACKS</Text>
         <Text style={styles.title}>Curated Routes</Text>
         <Text style={styles.subtitle}>
@@ -281,7 +284,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   planRunBtn: {
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
     marginTop: 14,

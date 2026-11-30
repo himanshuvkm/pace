@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import * as Location from 'expo-location';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
@@ -80,7 +82,8 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <SafeAreaView style={styles.page} edges={['top']}>
+      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <Text style={[styles.kicker, { color: theme.primary }]}>YOUR ATHLETIC PASSPORT</Text>
 
       {/* Main Profile Card */}
@@ -229,7 +232,8 @@ export default function ProfileScreen() {
         partnerName="Test Partner"
         meetingSpot="Gate 2, Nehru Park"
       />
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -322,7 +326,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   saveContactBtn: {
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingHorizontal: 16,
     justifyContent: 'center',
     alignItems: 'center',
@@ -342,7 +346,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#EF4444',
-    borderRadius: 12,
+    borderRadius: Radius.button,
     paddingVertical: 10,
     alignItems: 'center',
     marginTop: 12,
@@ -363,7 +367,7 @@ const styles = StyleSheet.create({
   },
   syncGpsBtn: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: Radius.button,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },

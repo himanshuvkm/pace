@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Radius } from '@/constants/theme';
 import { Runner } from '@/types/runner';
 import { useRunMode } from '@/context/mode-context';
 
@@ -372,7 +373,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   inviteBtn: {
-    borderRadius: 10,
+    borderRadius: Radius.button,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',

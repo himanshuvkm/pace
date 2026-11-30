@@ -4,6 +4,7 @@ import { Link } from 'expo-router';
 
 import { AuthShell, authColors } from '@/components/auth-shell';
 import { GoogleSignInButton } from '@/components/google-sign-in-button';
+import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 
 type AuthFormProps = { mode: 'login' | 'register' };
@@ -94,7 +95,7 @@ const styles = StyleSheet.create({
   field: { marginBottom: 16 },
   fieldLabel: { color: authColors.text, fontWeight: '600', fontSize: 14, marginBottom: 8 },
   input: { height: 52, borderColor: authColors.border, borderWidth: 1, borderRadius: 14, backgroundColor: authColors.surface, paddingHorizontal: 15, color: authColors.text, fontSize: 16 },
-  primary: { height: 54, marginTop: 8, borderRadius: 14, backgroundColor: authColors.accent, alignItems: 'center', justifyContent: 'center' },
+  primary: { height: 54, marginTop: 8, borderRadius: Radius.button, backgroundColor: authColors.accent, alignItems: 'center', justifyContent: 'center' },
   primaryLabel: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.6 },

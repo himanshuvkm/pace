@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import * as Location from 'expo-location';
+import { Radius } from '@/constants/theme';
 import { useRunMode } from '@/context/mode-context';
 
 export interface MeetingSpot {
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     marginRight: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
   },
   confirmBtn: {
     paddingVertical: 14,
-    borderRadius: 16,
+    borderRadius: Radius.button,
     alignItems: 'center',
   },
   confirmBtnText: {

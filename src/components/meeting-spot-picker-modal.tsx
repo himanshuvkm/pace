@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Radius } from '@/constants/theme';
 import { useRunMode } from '@/context/mode-context';
 
 export interface MeetingSpot {
@@ -42,6 +44,7 @@ export function MeetingSpotPickerModal({
   onSelectSpot,
 }: MeetingSpotPickerModalProps) {
   const { theme } = useRunMode();
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
 
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
@@ -101,7 +104,7 @@ export function MeetingSpotPickerModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { paddingTop: insets.top }]}>
         <View style={styles.card}>
           {/* Header */}
           <View style={styles.header}>
@@ -336,7 +339,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: Radius.button,
     marginRight: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -352,7 +355,7 @@ const styles = StyleSheet.create({
   },
   confirmBtn: {
     paddingVertical: 14,
-    borderRadius: 16,
+    borderRadius: Radius.button,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },

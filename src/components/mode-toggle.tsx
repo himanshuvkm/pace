@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Radius } from '@/constants/theme';
 import { useRunMode } from '@/context/mode-context';
 
 export function ModeToggle() {
@@ -45,18 +46,21 @@ export function ModeToggle() {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
+    width: '100%',
     backgroundColor: '#F1F5F9',
-    borderRadius: 24,
-    padding: 3,
+    borderRadius: Radius.control,
+    padding: 4,
+    gap: 4,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    alignSelf: 'center',
-    marginVertical: 10,
+    marginTop: 10,
+    marginBottom: 6,
   },
   pill: {
-    paddingVertical: 7,
-    paddingHorizontal: 16,
-    borderRadius: 20,
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: Radius.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
