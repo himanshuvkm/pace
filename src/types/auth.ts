@@ -11,6 +11,9 @@ export interface User {
   preferred_time_slot: 'morning' | 'evening' | 'flexible';
   running_vibe: string[];
   streak_count: number;
+  reputation_score?: number;
+  total_runs_completed?: number;
+  endorsement_counts?: Record<string, number>;
   last_lat: number;
   last_lng: number;
   emergency_contact: string;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
@@ -9,13 +9,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
+import { CafeVoucher } from '@/types/run';
 import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
+import { QrVoucherCard } from '@/components/qr-voucher-card';
 
 export default function ProfileScreen() {
   const { user, logout, refreshUser } = useAuth();
@@ -28,6 +31,22 @@ export default function ProfileScreen() {
 
   const [syncingLocation, setSyncingLocation] = useState(false);
   const [locationStatus, setLocationStatus] = useState<string | null>(null);
+  const [vouchers, setVouchers] = useState<CafeVoucher[]>([]);
+
+  const fetchVouchers = useCallback(async () => {
+    try {
+      const res = await apiClient<{ vouchers: CafeVoucher[] }>('/api/runs/vouchers');
+      setVouchers(res.vouchers || []);
+    } catch {
+      // Ignore transient errors
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void fetchVouchers();
+    }, [fetchVouchers])
+  );
 
   const modeDisplay =
     user?.mode_preference === 'pace_partner'
@@ -101,7 +120,9 @@ export default function ProfileScreen() {
           <View style={styles.profileCopy}>
             <Text style={styles.name}>{user?.name ?? 'Runner'}</Text>
             <Text style={styles.email}>{user?.email}</Text>
-            <Text style={styles.streakText}>🔥 {user?.streak_count || 1}-day active streak</Text>
+            <Text style={styles.streakText}>
+              🔥 {user?.streak_count || 1}-day streak • ⭐ {user?.reputation_score ?? 100} rep • 🏃 {user?.total_runs_completed ?? 0} runs
+            </Text>
           </View>
         </View>
 
@@ -140,7 +161,38 @@ export default function ProfileScreen() {
             </View>
           </View>
         ) : null}
+        {/* Endorsements Earned */}
+        {user?.endorsement_counts && Object.keys(user.endorsement_counts).length > 0 ? (
+          <View style={styles.vibes}>
+            <Text style={styles.sectionLabel}>PARTNER ENDORSEMENTS</Text>
+            <View style={styles.vibeChips}>
+              {Object.entries(user.endorsement_counts).map(([key, count]) => (
+                <View key={key} style={[styles.vibeChip, { backgroundColor: theme.light }]}>
+                  <Text style={[styles.vibeChipText, { color: theme.primary }]}>
+                    #{key} ×{count}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
       </View>
+
+      {/* Post-Run Cafe Perks Vouchers */}
+      {vouchers.length > 0 ? (
+        <View style={styles.perksSection}>
+          <Text style={styles.perksKicker}>☕ POST-RUN CAFE PERKS ({vouchers.length})</Text>
+          {vouchers.map((voucher) => (
+            <QrVoucherCard
+              key={voucher.id}
+              voucher={voucher}
+              onRedeemed={(updated) =>
+                setVouchers((prev) => prev.map((v) => (v.id === updated.id ? updated : v)))
+              }
+            />
+          ))}
+        </View>
+      ) : null}
 
       {/* Live Geolocation Card */}
       <View style={styles.card}>
@@ -385,5 +437,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     lineHeight: 16,
+  },
+  perksSection: {
+    marginTop: 16,
+    gap: 10,
+  },
+  perksKicker: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 1.4,
+    marginLeft: 4,
   },
 });

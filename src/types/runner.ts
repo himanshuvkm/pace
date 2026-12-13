@@ -11,6 +11,8 @@ export interface Runner {
   preferred_time_slot: string;
   running_vibe: string[];
   streak_count: number;
+  reputation_score?: number;
+  total_runs_completed?: number;
   last_lat: number;
   last_lng: number;
   distance_km: number;

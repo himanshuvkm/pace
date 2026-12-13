@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Radius } from '@/constants/theme';
 import { RendezvousContract } from '@/types/invite';
@@ -60,25 +60,11 @@ export default function InvitesScreen() {
     }
   }, [filter]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const res = await apiClient<{ invites: RendezvousContract[] }>(
-          `/api/invites?filter=${filter}`
-        );
-        if (!cancelled) setInvites(res.invites || []);
-      } catch {
-        // Handle error gracefully
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [filter]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchInvites();
+    }, [fetchInvites])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -325,12 +311,23 @@ export default function InvitesScreen() {
 
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => handleUpdateStatus(item.id, 'completed')}
+                        onPress={() => router.push(`/run/complete/${item.id}` as any)}
                         style={styles.completeBtn}>
                         <Text style={styles.completeBtnText}>✓ Complete Run</Text>
                       </Pressable>
                     </View>
                   </View>
+                ) : null}
+
+                {item.status === 'completed' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/run/complete/${item.id}` as any)}
+                    style={[styles.perkBtn, { borderColor: theme.primary, backgroundColor: theme.light }]}>
+                    <Text style={[styles.perkBtnText, { color: theme.primary }]}>
+                      ☕ Review Partner & Cafe QR Perk
+                    </Text>
+                  </Pressable>
                 ) : null}
               </View>
             );
@@ -625,6 +622,17 @@ const styles = StyleSheet.create({
     color: '#475569',
     fontWeight: '700',
     fontSize: 12,
+  },
+  perkBtn: {
+    borderRadius: Radius.button,
+    borderWidth: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  perkBtnText: {
+    fontWeight: '800',
+    fontSize: 13,
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
