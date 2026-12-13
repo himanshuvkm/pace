@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Runner } from '@/types/runner';
+import { RunningRoute } from '@/types/route';
 import { Radius } from '@/constants/theme';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
@@ -56,10 +57,43 @@ export function SendInviteModal({
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [distanceKm, setDistanceKm] = useState(initialDistanceKm || 5.0);
   const [postRunPlan, setPostRunPlan] = useState('Artisan espresso at Blue Tokai');
+  const [routes, setRoutes] = useState<RunningRoute[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    async function loadRoutes() {
+      try {
+        const res = await apiClient<{ routes: RunningRoute[] }>('/api/routes');
+        if (!cancelled) setRoutes(res.routes || []);
+      } catch {
+        // Non-blocking
+      }
+    }
+    void loadRoutes();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
+
   if (!runner) return null;
+
+  const handleSelectRoute = (route: RunningRoute | null) => {
+    if (!route) {
+      setSelectedRouteId(null);
+      return;
+    }
+    setSelectedRouteId(route.id);
+    setDistanceKm(route.distance_km);
+    if (route.waypoints && route.waypoints.length > 0) {
+      const start = route.waypoints[0];
+      setMeetingSpot(start.label ? `${start.label} (${route.title})` : route.location_name);
+      setMeetingCoords({ lat: start.lat, lng: start.lng });
+    }
+  };
 
   const handleSelectPresetSpot = (spot: MeetingSpot) => {
     setMeetingSpot(spot.name);
@@ -87,6 +121,7 @@ export function SendInviteModal({
           meeting_lng: meetingCoords.lng,
           planned_distance_km: distanceKm,
           post_run_plan: postRunPlan,
+          route_id: selectedRouteId || undefined,
         }),
       });
 
@@ -251,6 +286,41 @@ export function SendInviteModal({
                 placeholder="Custom post-run plan..."
                 placeholderTextColor="#94A3B8"
               />
+
+              {/* 6. Attach Curated / Custom Route (Optional) */}
+              {routes.length > 0 ? (
+                <>
+                  <Text style={styles.label}>6. ATTACH ROUTE (OPTIONAL)</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.routeScroll}>
+                    <Pressable
+                      onPress={() => handleSelectRoute(null)}
+                      style={[
+                        styles.optionPill,
+                        selectedRouteId === null && { backgroundColor: theme.primary, borderColor: theme.primary },
+                      ]}>
+                      <Text style={[styles.optionPillText, selectedRouteId === null && styles.selectedPillText]}>
+                        Freeform Run
+                      </Text>
+                    </Pressable>
+                    {routes.map((route) => {
+                      const active = selectedRouteId === route.id;
+                      return (
+                        <Pressable
+                          key={route.id}
+                          onPress={() => handleSelectRoute(route)}
+                          style={[
+                            styles.optionPill,
+                            active && { backgroundColor: theme.primary, borderColor: theme.primary },
+                          ]}>
+                          <Text style={[styles.optionPillText, active && styles.selectedPillText]}>
+                            🗺️ {route.title} ({route.distance_km} km)
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </>
+              ) : null}
             </ScrollView>
 
             {/* Action CTA */}
@@ -442,6 +512,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
     marginBottom: 6,
+  },
+  routeScroll: {
+    flexGrow: 0,
+    marginBottom: 8,
   },
   submitBtn: {
     paddingVertical: 14,

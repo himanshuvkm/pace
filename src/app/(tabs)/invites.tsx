@@ -225,6 +225,15 @@ export default function InvitesScreen() {
                       <Text style={styles.detailValue}>{item.post_run_plan}</Text>
                     </View>
                   ) : null}
+
+                  {item.route ? (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailIcon}>🗺️</Text>
+                      <Text style={styles.detailValue}>
+                        Route: {item.route.title} ({item.route.distance_km} km)
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
 
                 {/* GPS Geofence Check-In & Arrival Banner */}

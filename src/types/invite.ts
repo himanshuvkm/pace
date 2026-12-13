@@ -30,6 +30,12 @@ export interface RendezvousContract {
     avatar_url: string | null;
     pace_min_per_km: number;
   };
+  route?: {
+    id: string;
+    title: string;
+    distance_km: number;
+    location_name: string;
+  } | null;
 }
 
 export interface CreateInviteInput {

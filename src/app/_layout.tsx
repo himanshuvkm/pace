@@ -36,6 +36,7 @@ function Navigation() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="chat/[id]" options={{ presentation: 'card', headerShown: false }} />
       <Stack.Screen name="run/complete/[id]" options={{ presentation: 'modal', headerShown: false }} />
+      <Stack.Screen name="routes/create" options={{ presentation: 'modal', headerShown: false }} />
     </Stack>
   );
 }

@@ -129,12 +129,12 @@ The remaining work is divided into **7 progressive, modular phases**:
 ### Phase 4: Post-Run Flow, Pace Ratings & Cafe Perks (QR Vouchers)
 **Objective:** Deliver on RunMate's monetization and social retention moat with post-run reviews and partner cafe discount vouchers.
 
-- [ ] **4.1 Post-Run Completion & Athletic Review Screen**
+- [x] **4.1 Post-Run Completion & Athletic Review Screen**
   - Create `src/app/run/complete/[id].tsx` modal triggered upon marking an invite as `completed`.
   - **Pace Accuracy Rating:** Did your partner run at their stated pace? (Faster, Spot on ±10s/km, Slower).
   - **Vibe Endorsements:** Tap to endorse badges (#Punctual, #GreatPacer, #GreatConversations, #NegativeSplitter).
   - Update user streak count and reputation score on backend.
-- [ ] **4.2 "Post-Run Perks" Cafe Voucher Engine**
+- [x] **4.2 "Post-Run Perks" Cafe Voucher Engine**
   - Backend schema: `cafe_partners` (name, address, lat, lng, logo_url, discount_pct) and `vouchers` (code, user_id, invite_id, expires_at).
   - Automatically match completed rendezvous spots to nearby partner cafes within 2 km (e.g., Blue Tokai, Third Wave Coffee).
   - Generate a scannable dynamic QR voucher card (15% off) presented to both runners upon completion.
@@ -144,15 +144,15 @@ The remaining work is divided into **7 progressive, modular phases**:
 ### Phase 5: Route Builder, Elevation Telemetry & GPX Import/Export
 **Objective:** Provide runners with rich route creation, elevation profiling, and GPX telemetry.
 
-- [ ] **5.1 Interactive Route Creator**
+- [x] **5.1 Interactive Route Creator**
   - Build `src/app/routes/create.tsx` screen with map drawing capability.
   - Tap or trace path on map to generate sequential waypoints.
   - Compute total distance ($d = \sum d_i$) and approximate elevation profile.
-- [ ] **5.2 GPX File Import / Export**
+- [x] **5.2 GPX File Import / Export**
   - Support importing `.gpx` files from Strava, Garmin, or Apple Watch.
   - Parse GPX trackpoints into route waypoints and persist to backend.
   - Export curated RunMate routes to GPX.
-- [ ] **5.3 Route Elevation & Surface Telemetry Display**
+- [x] **5.3 Route Elevation & Surface Telemetry Display**
   - Enhance `RoutesScreen` with elevation profile graph and road vs trail surface breakdown chips.
   - Attach curated routes directly into `SendInviteModal` proposals.
 
