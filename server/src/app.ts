@@ -11,7 +11,7 @@ import { runsRouter } from './routes/runs.routes';
 export function createApp() {
   const app = express();
   app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',').map((origin) => origin.trim()) || true }));
-  app.use(express.json({ limit: '32kb' }));
+  app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'runmate-api' });

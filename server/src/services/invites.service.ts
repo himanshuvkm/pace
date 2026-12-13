@@ -1,5 +1,11 @@
 import crypto from 'crypto';
-import { invitesCollection, usersCollection, chatMessagesCollection, type RunInviteDoc } from '../db';
+import {
+  invitesCollection,
+  usersCollection,
+  chatMessagesCollection,
+  routesCollection,
+  type RunInviteDoc,
+} from '../db';
 import { sendPushNotification } from './notifications.service';
 import { finalizeCompletedRun } from './runs.service';
 
@@ -48,6 +54,12 @@ export interface RendezvousInvite {
     avatar_url: string | null;
     pace_min_per_km: number;
   };
+  route?: {
+    id: string;
+    title: string;
+    distance_km: number;
+    location_name: string;
+  } | null;
 }
 
 function serializeInvite(doc: RunInviteDoc): RendezvousInvite {
@@ -159,19 +171,36 @@ export async function getInvites(
   const userIds = Array.from(
     new Set(inviteDocs.flatMap((inv) => [inv.sender_id, inv.receiver_id]))
   );
-  const users = await usersCollection()
-    .find(
-      { id: { $in: userIds } },
-      { projection: { _id: 0, id: 1, name: 1, avatar_url: 1, pace_min_per_km: 1 } }
-    )
-    .toArray();
+  const routeIds = Array.from(
+    new Set(inviteDocs.map((inv) => inv.route_id).filter((id): id is string => Boolean(id)))
+  );
+
+  const [users, routes] = await Promise.all([
+    usersCollection()
+      .find(
+        { id: { $in: userIds } },
+        { projection: { _id: 0, id: 1, name: 1, avatar_url: 1, pace_min_per_km: 1 } }
+      )
+      .toArray(),
+    routeIds.length > 0
+      ? routesCollection()
+          .find(
+            { id: { $in: routeIds } },
+            { projection: { _id: 0, id: 1, title: 1, distance_km: 1, location_name: 1 } }
+          )
+          .toArray()
+      : Promise.resolve([]),
+  ]);
+
   const userMap = new Map(users.map((u) => [u.id, u]));
+  const routeMap = new Map(routes.map((r) => [r.id, r]));
 
   return inviteDocs
     .filter((row) => userMap.has(row.sender_id) && userMap.has(row.receiver_id))
     .map((row) => {
       const sender = userMap.get(row.sender_id)!;
       const receiver = userMap.get(row.receiver_id)!;
+      const attachedRoute = row.route_id ? routeMap.get(row.route_id) : undefined;
       return {
         ...serializeInvite(row),
         sender: {
@@ -186,6 +215,14 @@ export async function getInvites(
           avatar_url: receiver.avatar_url,
           pace_min_per_km: Number(receiver.pace_min_per_km),
         },
+        route: attachedRoute
+          ? {
+              id: attachedRoute.id,
+              title: attachedRoute.title,
+              distance_km: Number(attachedRoute.distance_km),
+              location_name: attachedRoute.location_name,
+            }
+          : null,
       };
     });
 }
