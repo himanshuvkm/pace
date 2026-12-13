@@ -20,6 +20,8 @@ export interface RunnerWithMatch {
   preferred_time_slot: string;
   running_vibe: string[];
   streak_count: number;
+  reputation_score?: number;
+  total_runs_completed?: number;
   last_lat: number;
   last_lng: number;
   distance_km: number;
@@ -87,6 +89,8 @@ export async function getNearbyRunners(
           preferred_time_slot: 1,
           running_vibe: 1,
           streak_count: 1,
+          reputation_score: 1,
+          total_runs_completed: 1,
           last_lat: 1,
           last_lng: 1,
         },
@@ -124,6 +128,8 @@ export async function getNearbyRunners(
         preferred_time_slot: row.preferred_time_slot,
         running_vibe: Array.isArray(row.running_vibe) ? row.running_vibe : [],
         streak_count: row.streak_count || 1,
+        reputation_score: Number(row.reputation_score ?? 100),
+        total_runs_completed: Number(row.total_runs_completed ?? 0),
         last_lat: row.last_lat,
         last_lng: row.last_lng,
         distance_km: distance,

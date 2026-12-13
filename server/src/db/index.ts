@@ -17,6 +17,9 @@ export interface UserDoc {
   preferred_time_slot: 'morning' | 'evening' | 'flexible';
   running_vibe: string[];
   streak_count: number;
+  reputation_score?: number;
+  total_runs_completed?: number;
+  endorsement_counts?: Record<string, number>;
   last_lat: number;
   last_lng: number;
   emergency_contact: string;
@@ -72,6 +75,48 @@ export interface RouteDoc {
   location_name: string;
   waypoints: RouteWaypoint[];
   is_public: boolean;
+  created_at: Date;
+}
+
+export interface RunReviewDoc {
+  id: string;
+  invite_id: string;
+  reviewer_id: string;
+  reviewee_id: string;
+  pace_accuracy: 'faster' | 'spot_on' | 'slower';
+  endorsements: string[];
+  notes: string;
+  created_at: Date;
+}
+
+export interface CafePartnerDoc {
+  id: string;
+  name: string;
+  brand: string;
+  address: string;
+  lat: number;
+  lng: number;
+  logo_url: string;
+  discount_pct: number;
+  perk_label: string;
+  active: boolean;
+}
+
+export interface VoucherDoc {
+  id: string;
+  code: string;
+  user_id: string;
+  invite_id: string;
+  cafe_id: string;
+  cafe_name: string;
+  cafe_address: string;
+  cafe_logo_url: string;
+  discount_pct: number;
+  perk_label: string;
+  distance_to_spot_km: number;
+  redeemed: boolean;
+  redeemed_at: Date | null;
+  expires_at: Date;
   created_at: Date;
 }
 
@@ -135,6 +180,21 @@ export function routesCollection(): Collection<RouteDoc> {
   return db.collection<RouteDoc>('routes');
 }
 
+export function runReviewsCollection(): Collection<RunReviewDoc> {
+  if (!db) throw new Error('Database not initialized. Call initDb() first.');
+  return db.collection<RunReviewDoc>('run_reviews');
+}
+
+export function cafePartnersCollection(): Collection<CafePartnerDoc> {
+  if (!db) throw new Error('Database not initialized. Call initDb() first.');
+  return db.collection<CafePartnerDoc>('cafe_partners');
+}
+
+export function vouchersCollection(): Collection<VoucherDoc> {
+  if (!db) throw new Error('Database not initialized. Call initDb() first.');
+  return db.collection<VoucherDoc>('vouchers');
+}
+
 export async function initDb(): Promise<void> {
   await getDb();
 
@@ -156,6 +216,18 @@ export async function initDb(): Promise<void> {
 
     routesCollection().createIndex({ id: 1 }, { unique: true }),
     routesCollection().createIndex({ is_public: 1, created_at: -1 }),
+
+    runReviewsCollection().createIndex({ id: 1 }, { unique: true }),
+    runReviewsCollection().createIndex({ invite_id: 1, reviewer_id: 1 }, { unique: true }),
+    runReviewsCollection().createIndex({ reviewee_id: 1, created_at: -1 }),
+
+    cafePartnersCollection().createIndex({ id: 1 }, { unique: true }),
+    cafePartnersCollection().createIndex({ active: 1 }),
+
+    vouchersCollection().createIndex({ id: 1 }, { unique: true }),
+    vouchersCollection().createIndex({ code: 1 }, { unique: true }),
+    vouchersCollection().createIndex({ invite_id: 1, user_id: 1 }, { unique: true }),
+    vouchersCollection().createIndex({ user_id: 1, created_at: -1 }),
   ]);
 }
 

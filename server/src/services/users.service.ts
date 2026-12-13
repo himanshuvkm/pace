@@ -51,6 +51,9 @@ export async function updateUserProfile(
         preferred_time_slot: 1,
         running_vibe: 1,
         streak_count: 1,
+        reputation_score: 1,
+        total_runs_completed: 1,
+        endorsement_counts: 1,
         last_lat: 1,
         last_lng: 1,
         emergency_contact: 1,
@@ -71,6 +74,9 @@ export async function updateUserProfile(
     pace_min_per_km: Number(row.pace_min_per_km),
     preferred_distance_km: Number(row.preferred_distance_km),
     running_vibe: Array.isArray(row.running_vibe) ? row.running_vibe : [],
+    reputation_score: Number(row.reputation_score ?? 100),
+    total_runs_completed: Number(row.total_runs_completed ?? 0),
+    endorsement_counts: row.endorsement_counts ?? {},
   };
 }
 
@@ -115,6 +121,9 @@ export async function getPublicRunnerProfile(id: string) {
         preferred_time_slot: 1,
         running_vibe: 1,
         streak_count: 1,
+        reputation_score: 1,
+        total_runs_completed: 1,
+        endorsement_counts: 1,
         last_lat: 1,
         last_lng: 1,
       },
@@ -132,5 +141,8 @@ export async function getPublicRunnerProfile(id: string) {
     pace_min_per_km: Number(row.pace_min_per_km),
     preferred_distance_km: Number(row.preferred_distance_km),
     running_vibe: Array.isArray(row.running_vibe) ? row.running_vibe : [],
+    reputation_score: Number(row.reputation_score ?? 100),
+    total_runs_completed: Number(row.total_runs_completed ?? 0),
+    endorsement_counts: row.endorsement_counts ?? {},
   };
 }

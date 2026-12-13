@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { invitesCollection, usersCollection, chatMessagesCollection, type RunInviteDoc } from '../db';
 import { sendPushNotification } from './notifications.service';
+import { finalizeCompletedRun } from './runs.service';
 
 export interface CreateInviteInput {
   receiver_id: string;
@@ -317,16 +318,22 @@ export async function updateInviteStatus(
     }
 
     const updated = await invitesCollection().findOneAndUpdate(
-      { id: inviteId },
+      { id: inviteId, status: { $in: ['accepted', 'arrived_at_spot'] } },
       { $set: { status: newStatus, updated_at: new Date() } },
       { returnDocument: 'after', projection: { _id: 0 } }
     );
-    if (!updated) throw new Error('Invite not found');
+    if (!updated) {
+      const error = new Error('Only accepted or active rendezvous can be marked as completed');
+      (error as any).status = 400;
+      throw error;
+    }
+
+    await finalizeCompletedRun(updated);
 
     const partnerId = invite.sender_id === userId ? invite.receiver_id : invite.sender_id;
     void sendPushNotification(partnerId, {
       title: 'Run Completed! 🎉',
-      body: 'Great session together! Check your post-run stats.',
+      body: 'Great session together! Rate your partner & claim your post-run cafe perk.',
       data: { type: 'run_completed', inviteId },
     });
 

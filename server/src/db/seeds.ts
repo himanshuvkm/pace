@@ -1,6 +1,100 @@
-import { usersCollection, routesCollection, type UserDoc, type RouteDoc } from './index';
+import {
+  usersCollection,
+  routesCollection,
+  cafePartnersCollection,
+  type UserDoc,
+  type RouteDoc,
+  type CafePartnerDoc,
+} from './index';
+
+export async function seedCafePartners(): Promise<void> {
+  const sampleCafes: CafePartnerDoc[] = [
+    {
+      id: 'cafe-blue-tokai-chanakyapuri',
+      name: 'Blue Tokai Coffee Roasters — Chanakyapuri',
+      brand: 'Blue Tokai',
+      address: 'Malcha Marg Shopping Complex, Chanakyapuri, New Delhi',
+      lat: 28.5992,
+      lng: 77.1945,
+      logo_url: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=160&q=80',
+      discount_pct: 15,
+      perk_label: '15% off Pour-Over, Cold Brew & Croissants',
+      active: true,
+    },
+    {
+      id: 'cafe-third-wave-khan',
+      name: 'Third Wave Coffee — Khan Market',
+      brand: 'Third Wave Coffee',
+      address: 'Middle Lane, Khan Market (600m from Lodhi Gardens)',
+      lat: 28.6001,
+      lng: 77.2270,
+      logo_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=160&q=80',
+      discount_pct: 15,
+      perk_label: '15% off Iced Americano & Protein Bites',
+      active: true,
+    },
+    {
+      id: 'cafe-blue-tokai-hauz',
+      name: 'Blue Tokai Coffee Roasters — Hauz Khas',
+      brand: 'Blue Tokai',
+      address: 'Aurobindo Place Market, Hauz Khas (Near Deer Park & Siri Fort)',
+      lat: 28.5545,
+      lng: 77.2065,
+      logo_url: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=160&q=80',
+      discount_pct: 15,
+      perk_label: '15% off Artisan Espresso & Recovery Bowls',
+      active: true,
+    },
+    {
+      id: 'cafe-third-wave-cp',
+      name: 'Third Wave Coffee — Connaught Place',
+      brand: 'Third Wave Coffee',
+      address: 'Outer Circle, Connaught Place (Near India Gate)',
+      lat: 28.6289,
+      lng: 77.2215,
+      logo_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=160&q=80',
+      discount_pct: 15,
+      perk_label: '15% off Signature Cold Brew & Bagels',
+      active: true,
+    },
+    {
+      id: 'cafe-joe-saket',
+      name: 'Joe & The Juice — Saket District',
+      brand: 'Joe & The Juice',
+      address: 'Press Enclave Road, Saket (Near Sanjay Van Trail)',
+      lat: 28.5286,
+      lng: 77.2015,
+      logo_url: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=160&q=80',
+      discount_pct: 15,
+      perk_label: '15% off Green Recovery Shakes & Espresso',
+      active: true,
+    },
+    {
+      id: 'cafe-rohini-roastery',
+      name: 'Third Wave Coffee — Rohini Walk',
+      brand: 'Third Wave Coffee',
+      address: 'Sector 10, Opposite Swarna Jayanti Park',
+      lat: 28.7138,
+      lng: 77.1165,
+      logo_url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=160&q=80',
+      discount_pct: 15,
+      perk_label: '15% off Morning Brews & Toast',
+      active: true,
+    },
+  ];
+
+  for (const cafe of sampleCafes) {
+    await cafePartnersCollection().updateOne(
+      { id: cafe.id },
+      { $setOnInsert: cafe },
+      { upsert: true }
+    );
+  }
+}
 
 export async function seedInitialData(): Promise<void> {
+  await seedCafePartners();
+
   const existingCount = await usersCollection().countDocuments({ id: { $regex: /^seed-/ } });
   if (existingCount > 0) return;
 

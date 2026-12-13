@@ -37,6 +37,9 @@ export function sanitizeUser(raw: UserDoc & { _id?: unknown }): UserProfile {
     preferred_distance_km: Number(user.preferred_distance_km),
     last_lat: Number(user.last_lat),
     last_lng: Number(user.last_lng),
+    reputation_score: Number(user.reputation_score ?? 100),
+    total_runs_completed: Number(user.total_runs_completed ?? 0),
+    endorsement_counts: user.endorsement_counts ?? {},
   };
 }
 
@@ -67,6 +70,9 @@ function buildNewUserDoc(overrides: Partial<UserDoc> & Pick<UserDoc, 'id' | 'nam
     preferred_time_slot: 'morning',
     running_vibe: [],
     streak_count: 1,
+    reputation_score: 100,
+    total_runs_completed: 0,
+    endorsement_counts: {},
     last_lat: 28.6139,
     last_lng: 77.2090,
     emergency_contact: '',

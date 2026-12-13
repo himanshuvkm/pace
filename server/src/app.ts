@@ -6,6 +6,7 @@ import { invitesRouter } from './routes/invites.routes';
 import { chatsRouter } from './routes/chats.routes';
 import { routesRouter } from './routes/routes.routes';
 import { usersRouter } from './routes/users.routes';
+import { runsRouter } from './routes/runs.routes';
 
 export function createApp() {
   const app = express();
@@ -22,6 +23,7 @@ export function createApp() {
   app.use('/api/chats', chatsRouter);
   app.use('/api/routes', routesRouter);
   app.use('/api/users', usersRouter);
+  app.use('/api/runs', runsRouter);
 
   return app;
 }
