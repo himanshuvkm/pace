@@ -1,3 +1,5 @@
+import type { StravaStats } from './auth';
+
 export interface Runner {
   id: string;
   name: string;
@@ -13,6 +15,8 @@ export interface Runner {
   streak_count: number;
   reputation_score?: number;
   total_runs_completed?: number;
+  strava_verified?: boolean;
+  strava_stats?: StravaStats | null;
   last_lat: number;
   last_lng: number;
   distance_km: number;

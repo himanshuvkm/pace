@@ -19,6 +19,7 @@ import { apiClient } from '@/api/client';
 import { CafeVoucher } from '@/types/run';
 import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
 import { QrVoucherCard } from '@/components/qr-voucher-card';
+import { StravaConnectCard } from '@/components/strava-connect-card';
 
 export default function ProfileScreen() {
   const { user, logout, refreshUser } = useAuth();
@@ -119,6 +120,11 @@ export default function ProfileScreen() {
           )}
           <View style={styles.profileCopy}>
             <Text style={styles.name}>{user?.name ?? 'Runner'}</Text>
+            {user?.strava_verified ? (
+              <View style={styles.stravaVerifiedPill}>
+                <Text style={styles.stravaVerifiedText}>✓ Verified Strava Athlete</Text>
+              </View>
+            ) : null}
             <Text style={styles.email}>{user?.email}</Text>
             <Text style={styles.streakText}>
               🔥 {user?.streak_count || 1}-day streak • ⭐ {user?.reputation_score ?? 100} rep • 🏃 {user?.total_runs_completed ?? 0} runs
@@ -193,6 +199,9 @@ export default function ProfileScreen() {
           ))}
         </View>
       ) : null}
+
+      {/* Strava OAuth & Telemetry Sync */}
+      <StravaConnectCard />
 
       {/* Live Geolocation Card */}
       <View style={styles.card}>
@@ -301,6 +310,21 @@ const styles = StyleSheet.create({
   profileCopy: { flex: 1, marginLeft: 14 },
   name: { color: '#0F172A', fontSize: 20, fontWeight: '900' },
   email: { color: '#64748B', fontSize: 13, marginTop: 2 },
+  stravaVerifiedPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFEDD5',
+    borderWidth: 1,
+    borderColor: '#FB923C',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 4,
+  },
+  stravaVerifiedText: {
+    color: '#EA580C',
+    fontSize: 11,
+    fontWeight: '800',
+  },
   streakText: { color: '#D97706', fontSize: 12, fontWeight: '700', marginTop: 4 },
   modeBadge: {
     alignSelf: 'flex-start',

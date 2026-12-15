@@ -40,6 +40,9 @@ export function sanitizeUser(raw: UserDoc & { _id?: unknown }): UserProfile {
     reputation_score: Number(user.reputation_score ?? 100),
     total_runs_completed: Number(user.total_runs_completed ?? 0),
     endorsement_counts: user.endorsement_counts ?? {},
+    strava_verified: Boolean(user.strava_verified),
+    strava_athlete_id: user.strava_athlete_id ?? null,
+    strava_stats: user.strava_stats ?? null,
   };
 }
 
@@ -73,6 +76,9 @@ function buildNewUserDoc(overrides: Partial<UserDoc> & Pick<UserDoc, 'id' | 'nam
     reputation_score: 100,
     total_runs_completed: 0,
     endorsement_counts: {},
+    strava_verified: false,
+    strava_athlete_id: null,
+    strava_stats: null,
     last_lat: 28.6139,
     last_lng: 77.2090,
     emergency_contact: '',

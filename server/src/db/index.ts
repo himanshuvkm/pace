@@ -1,5 +1,15 @@
 import { MongoClient, Db, Collection, MongoServerError } from 'mongodb';
 
+export interface StravaStats {
+  verified_avg_pace_min_per_km: number;
+  longest_run_km: number;
+  best_5k_sec: number | null;
+  best_10k_sec: number | null;
+  activities_synced: number;
+  total_distance_km: number;
+  last_synced_at: Date;
+}
+
 export interface UserDoc {
   id: string;
   email: string;
@@ -20,6 +30,9 @@ export interface UserDoc {
   reputation_score?: number;
   total_runs_completed?: number;
   endorsement_counts?: Record<string, number>;
+  strava_verified?: boolean;
+  strava_athlete_id?: string | null;
+  strava_stats?: StravaStats | null;
   last_lat: number;
   last_lng: number;
   emergency_contact: string;

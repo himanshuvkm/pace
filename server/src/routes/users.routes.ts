@@ -1,8 +1,27 @@
 import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.middleware';
 import { getPublicRunnerProfile, updateUserProfile, updateUserPushToken } from '../services/users.service';
+import { disconnectStrava, syncStravaActivities } from '../services/strava.service';
 
 export const usersRouter = Router();
+
+usersRouter.post('/strava/sync', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await syncStravaActivities(req.userId!, req.body || {});
+    res.status(200).json(result);
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.message || 'Could not sync Strava activities' });
+  }
+});
+
+usersRouter.delete('/strava', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = await disconnectStrava(req.userId!);
+    res.status(200).json({ user });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.message || 'Could not disconnect Strava' });
+  }
+});
 
 usersRouter.post('/push-token', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { push_token } = req.body || {};

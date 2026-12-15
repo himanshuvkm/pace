@@ -54,6 +54,8 @@ export async function updateUserProfile(
         reputation_score: 1,
         total_runs_completed: 1,
         endorsement_counts: 1,
+        strava_verified: 1,
+        strava_stats: 1,
         last_lat: 1,
         last_lng: 1,
         emergency_contact: 1,
@@ -77,6 +79,8 @@ export async function updateUserProfile(
     reputation_score: Number(row.reputation_score ?? 100),
     total_runs_completed: Number(row.total_runs_completed ?? 0),
     endorsement_counts: row.endorsement_counts ?? {},
+    strava_verified: Boolean(row.strava_verified),
+    strava_stats: row.strava_stats ?? null,
   };
 }
 
@@ -124,6 +128,8 @@ export async function getPublicRunnerProfile(id: string) {
         reputation_score: 1,
         total_runs_completed: 1,
         endorsement_counts: 1,
+        strava_verified: 1,
+        strava_stats: 1,
         last_lat: 1,
         last_lng: 1,
       },
@@ -144,5 +150,7 @@ export async function getPublicRunnerProfile(id: string) {
     reputation_score: Number(row.reputation_score ?? 100),
     total_runs_completed: Number(row.total_runs_completed ?? 0),
     endorsement_counts: row.endorsement_counts ?? {},
+    strava_verified: Boolean(row.strava_verified),
+    strava_stats: row.strava_stats ?? null,
   };
 }

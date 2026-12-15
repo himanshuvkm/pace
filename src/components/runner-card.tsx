@@ -37,6 +37,11 @@ export function RunnerCard({ runner, onInvite }: RunnerCardProps) {
         <View style={styles.nameBlock}>
           <View style={styles.titleRow}>
             <Text style={styles.name}>{runner.name}</Text>
+            {runner.strava_verified ? (
+              <View style={styles.stravaBadge}>
+                <Text style={styles.stravaText}>✓ Strava</Text>
+              </View>
+            ) : null}
             {runner.streak_count > 1 ? (
               <View style={styles.streakBadge}>
                 <Text style={styles.streakText}>🔥 {runner.streak_count}d</Text>
@@ -159,6 +164,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 6,
     paddingVertical: 2,
+  },
+  stravaBadge: {
+    backgroundColor: '#FFEDD5',
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: '#FB923C',
+  },
+  stravaText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#EA580C',
   },
   streakText: {
     fontSize: 11,

@@ -22,6 +22,15 @@ export interface RunnerWithMatch {
   streak_count: number;
   reputation_score?: number;
   total_runs_completed?: number;
+  strava_verified?: boolean;
+  strava_stats?: {
+    verified_avg_pace_min_per_km: number;
+    longest_run_km: number;
+    best_5k_sec: number | null;
+    best_10k_sec: number | null;
+    activities_synced: number;
+    total_distance_km: number;
+  } | null;
   last_lat: number;
   last_lng: number;
   distance_km: number;
@@ -91,6 +100,8 @@ export async function getNearbyRunners(
           streak_count: 1,
           reputation_score: 1,
           total_runs_completed: 1,
+          strava_verified: 1,
+          strava_stats: 1,
           last_lat: 1,
           last_lng: 1,
         },
@@ -130,6 +141,8 @@ export async function getNearbyRunners(
         streak_count: row.streak_count || 1,
         reputation_score: Number(row.reputation_score ?? 100),
         total_runs_completed: Number(row.total_runs_completed ?? 0),
+        strava_verified: Boolean(row.strava_verified),
+        strava_stats: row.strava_stats ?? null,
         last_lat: row.last_lat,
         last_lng: row.last_lng,
         distance_km: distance,
