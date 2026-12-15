@@ -54,7 +54,14 @@
           "color": "#10B981"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RunMate uses your photo library so you can upload an authentic profile picture.",
+          "cameraPermission": "RunMate uses your camera so you can take an athletic passport profile photo."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

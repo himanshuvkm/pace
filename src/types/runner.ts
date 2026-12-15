@@ -5,6 +5,7 @@ export interface Runner {
   name: string;
   email?: string;
   avatar_url: string | null;
+  avatar_thumbnail_url?: string | null;
   bio: string;
   gender: string;
   mode_preference: 'pace_partner' | 'running_date' | 'both';

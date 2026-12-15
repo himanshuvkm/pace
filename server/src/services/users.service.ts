@@ -43,6 +43,7 @@ export async function updateUserProfile(
         email: 1,
         name: 1,
         avatar_url: 1,
+        avatar_thumbnail_url: 1,
         bio: 1,
         gender: 1,
         mode_preference: 1,
@@ -79,6 +80,7 @@ export async function updateUserProfile(
     reputation_score: Number(row.reputation_score ?? 100),
     total_runs_completed: Number(row.total_runs_completed ?? 0),
     endorsement_counts: row.endorsement_counts ?? {},
+    avatar_thumbnail_url: row.avatar_thumbnail_url ?? null,
     strava_verified: Boolean(row.strava_verified),
     strava_stats: row.strava_stats ?? null,
   };
@@ -117,6 +119,7 @@ export async function getPublicRunnerProfile(id: string) {
         id: 1,
         name: 1,
         avatar_url: 1,
+        avatar_thumbnail_url: 1,
         bio: 1,
         gender: 1,
         mode_preference: 1,
@@ -144,6 +147,7 @@ export async function getPublicRunnerProfile(id: string) {
 
   return {
     ...row,
+    avatar_thumbnail_url: row.avatar_thumbnail_url ?? null,
     pace_min_per_km: Number(row.pace_min_per_km),
     preferred_distance_km: Number(row.preferred_distance_km),
     running_vibe: Array.isArray(row.running_vibe) ? row.running_vibe : [],

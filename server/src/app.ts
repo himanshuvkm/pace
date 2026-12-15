@@ -7,11 +7,13 @@ import { chatsRouter } from './routes/chats.routes';
 import { routesRouter } from './routes/routes.routes';
 import { usersRouter } from './routes/users.routes';
 import { runsRouter } from './routes/runs.routes';
+import { getUploadsRoot } from './services/avatar.service';
 
 export function createApp() {
   const app = express();
   app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',').map((origin) => origin.trim()) || true }));
   app.use(express.json({ limit: '1mb' }));
+  app.use('/uploads', express.static(getUploadsRoot()));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'runmate-api' });

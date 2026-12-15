@@ -16,6 +16,7 @@ export interface UserDoc {
   password_hash: string | null;
   name: string;
   avatar_url: string | null;
+  avatar_thumbnail_url?: string | null;
   auth_provider: 'local' | 'google';
   google_id: string | null;
   onboarding_completed: boolean;

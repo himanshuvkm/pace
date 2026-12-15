@@ -36,12 +36,22 @@ export function getWsBaseUrl(): string {
   return baseUrl.replace(/^http/, 'ws');
 }
 
+export function resolveAssetUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^(https?:|file:|data:|blob:)/i.test(url)) return url;
+  const baseUrl = getApiBaseUrl();
+  return `${baseUrl}${url.startsWith('/') ? url : `/${url}`}`;
+}
+
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
   const headers = new Headers(options.headers);
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   if (authToken) {
     headers.set('Authorization', `Bearer ${authToken}`);

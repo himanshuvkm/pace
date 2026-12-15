@@ -12,6 +12,7 @@ export interface RunnerWithMatch {
   name: string;
   email?: string;
   avatar_url: string | null;
+  avatar_thumbnail_url?: string | null;
   bio: string;
   gender: string;
   mode_preference: 'pace_partner' | 'running_date' | 'both';
@@ -90,6 +91,7 @@ export async function getNearbyRunners(
           id: 1,
           name: 1,
           avatar_url: 1,
+          avatar_thumbnail_url: 1,
           bio: 1,
           gender: 1,
           mode_preference: 1,
@@ -131,6 +133,7 @@ export async function getNearbyRunners(
         id: row.id,
         name: row.name,
         avatar_url: row.avatar_url,
+        avatar_thumbnail_url: row.avatar_thumbnail_url ?? null,
         bio: row.bio || '',
         gender: row.gender || '',
         mode_preference: row.mode_preference,

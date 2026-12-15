@@ -2,6 +2,7 @@ import React from 'react';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Radius } from '@/constants/theme';
+import { resolveAssetUrl } from '@/api/client';
 import { Runner } from '@/types/runner';
 import { useRunMode } from '@/context/mode-context';
 
@@ -20,12 +21,14 @@ export function RunnerCard({ runner, onInvite }: RunnerCardProps) {
     return `${mins}:${secs < 10 ? '0' : ''}${secs} /km`;
   };
 
+  const avatarUri = resolveAssetUrl(runner.avatar_thumbnail_url || runner.avatar_url);
+
   return (
     <View style={styles.card}>
       {/* Top Header: Avatar, Name, Match Badge */}
       <View style={styles.topRow}>
-        {runner.avatar_url ? (
-          <Image source={{ uri: runner.avatar_url }} style={styles.avatar} />
+        {avatarUri ? (
+          <Image source={{ uri: avatarUri }} style={styles.avatar} />
         ) : (
           <View style={[styles.avatarFallback, { backgroundColor: theme.light }]}>
             <Text style={[styles.avatarInitial, { color: theme.primary }]}>

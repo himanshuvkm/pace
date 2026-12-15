@@ -33,6 +33,7 @@ export function sanitizeUser(raw: UserDoc & { _id?: unknown }): UserProfile {
   const { password_hash: _passwordHash, google_id: _googleId, _id: _mongoId, ...user } = raw;
   return {
     ...user,
+    avatar_thumbnail_url: user.avatar_thumbnail_url ?? null,
     pace_min_per_km: Number(user.pace_min_per_km),
     preferred_distance_km: Number(user.preferred_distance_km),
     last_lat: Number(user.last_lat),
@@ -63,6 +64,7 @@ function buildNewUserDoc(overrides: Partial<UserDoc> & Pick<UserDoc, 'id' | 'nam
   return {
     password_hash: null,
     avatar_url: null,
+    avatar_thumbnail_url: null,
     google_id: null,
     onboarding_completed: false,
     bio: '',

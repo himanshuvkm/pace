@@ -2,6 +2,8 @@ import React, { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
+  Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,12 +12,13 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
-import { apiClient } from '@/api/client';
+import { apiClient, resolveAssetUrl } from '@/api/client';
 import { CafeVoucher } from '@/types/run';
 import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
 import { QrVoucherCard } from '@/components/qr-voucher-card';
@@ -32,6 +35,8 @@ export default function ProfileScreen() {
 
   const [syncingLocation, setSyncingLocation] = useState(false);
   const [locationStatus, setLocationStatus] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarStatus, setAvatarStatus] = useState<string | null>(null);
   const [vouchers, setVouchers] = useState<CafeVoucher[]>([]);
 
   const fetchVouchers = useCallback(async () => {
@@ -83,6 +88,90 @@ export default function ProfileScreen() {
     }
   };
 
+  const uploadPickedAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+    setUploadingAvatar(true);
+    setAvatarStatus(null);
+    try {
+      if (asset.base64) {
+        await apiClient('/api/users/avatar', {
+          method: 'POST',
+          body: JSON.stringify({
+            image_base64: asset.base64,
+            mime_type: asset.mimeType || 'image/jpeg',
+          }),
+        });
+      } else {
+        const formData = new FormData();
+        formData.append('avatar', {
+          uri: asset.uri,
+          name: asset.fileName || 'avatar.jpg',
+          type: asset.mimeType || 'image/jpeg',
+        } as unknown as Blob);
+        await apiClient('/api/users/avatar', {
+          method: 'POST',
+          body: formData,
+        });
+      }
+      await refreshUser();
+      setAvatarStatus('✓ Profile photo updated!');
+      setTimeout(() => setAvatarStatus(null), 3000);
+    } catch (err: any) {
+      setAvatarStatus(err?.message || 'Photo upload failed');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handlePickFromGallery = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setAvatarStatus('Photo library permission is required to upload an avatar.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.75,
+      base64: true,
+    });
+    if (!result.canceled && result.assets?.[0]) {
+      await uploadPickedAsset(result.assets[0]);
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      setAvatarStatus('Camera permission is required to take a profile photo.');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.75,
+      base64: true,
+    });
+    if (!result.canceled && result.assets?.[0]) {
+      await uploadPickedAsset(result.assets[0]);
+    }
+  };
+
+  const handleAvatarPress = () => {
+    if (Platform.OS === 'web') {
+      void handlePickFromGallery();
+      return;
+    }
+    Alert.alert('Update Profile Photo', 'Choose a source for your athletic passport photo', [
+      { text: 'Take Photo', onPress: () => void handleTakePhoto() },
+      { text: 'Choose from Gallery', onPress: () => void handlePickFromGallery() },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const avatarUri = resolveAssetUrl(user?.avatar_thumbnail_url || user?.avatar_url);
+
   const handleSaveEmergencyContact = async () => {
     setSavingContact(true);
     setContactSaved(false);
@@ -109,15 +198,29 @@ export default function ProfileScreen() {
       {/* Main Profile Card */}
       <View style={styles.card}>
         <View style={styles.profileHeader}>
-          {user?.avatar_url ? (
-            <Image source={{ uri: user.avatar_url }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatarFallback, { backgroundColor: theme.light }]}>
-              <Text style={[styles.initial, { color: theme.primary }]}>
-                {user?.name?.[0]?.toUpperCase() ?? 'P'}
-              </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Update profile photo"
+            onPress={handleAvatarPress}
+            disabled={uploadingAvatar}
+            style={styles.avatarBtn}>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatarFallback, { backgroundColor: theme.light }]}>
+                <Text style={[styles.initial, { color: theme.primary }]}>
+                  {user?.name?.[0]?.toUpperCase() ?? 'P'}
+                </Text>
+              </View>
+            )}
+            <View style={[styles.avatarEditBadge, { backgroundColor: theme.primary }]}>
+              {uploadingAvatar ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.avatarEditIcon}>📷</Text>
+              )}
             </View>
-          )}
+          </Pressable>
           <View style={styles.profileCopy}>
             <Text style={styles.name}>{user?.name ?? 'Runner'}</Text>
             {user?.strava_verified ? (
@@ -131,6 +234,9 @@ export default function ProfileScreen() {
             </Text>
           </View>
         </View>
+        {avatarStatus ? (
+          <Text style={[styles.contactSavedText, { marginTop: 8 }]}>{avatarStatus}</Text>
+        ) : null}
 
         <View style={[styles.modeBadge, { backgroundColor: theme.light, borderColor: theme.primary }]}>
           <Text style={[styles.modeBadgeText, { color: theme.primary }]}>{modeDisplay}</Text>
@@ -305,6 +411,20 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', padding: 20 },
   profileHeader: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#E2E8F0' },
+  avatarBtn: { position: 'relative', width: 64, height: 64, justifyContent: 'center', alignItems: 'center' },
+  avatarEditBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarEditIcon: { fontSize: 11 },
   avatarFallback: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 26, fontWeight: '800' },
   profileCopy: { flex: 1, marginLeft: 14 },

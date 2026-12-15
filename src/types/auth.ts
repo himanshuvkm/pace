@@ -13,6 +13,7 @@ export interface User {
   email: string;
   name: string;
   avatar_url: string | null;
+  avatar_thumbnail_url?: string | null;
   auth_provider: 'local' | 'google';
   onboarding_completed: boolean;
   mode_preference: 'pace_partner' | 'running_date' | 'both';
