@@ -7,6 +7,7 @@ import { chatsRouter } from './routes/chats.routes';
 import { routesRouter } from './routes/routes.routes';
 import { usersRouter } from './routes/users.routes';
 import { runsRouter } from './routes/runs.routes';
+import { safetyRouter } from './routes/safety.routes';
 import { getUploadsRoot } from './services/avatar.service';
 
 export function createApp() {
@@ -26,6 +27,7 @@ export function createApp() {
   app.use('/api/routes', routesRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/runs', runsRouter);
+  app.use('/api/safety', safetyRouter);
 
   return app;
 }

@@ -20,6 +20,7 @@ import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient, resolveAssetUrl } from '@/api/client';
 import { CafeVoucher } from '@/types/run';
+import type { SafetyTimer } from '@/types/safety';
 import { SafetyBeaconModal } from '@/components/safety-beacon-modal';
 import { QrVoucherCard } from '@/components/qr-voucher-card';
 import { StravaConnectCard } from '@/components/strava-connect-card';
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarStatus, setAvatarStatus] = useState<string | null>(null);
   const [vouchers, setVouchers] = useState<CafeVoucher[]>([]);
+  const [activeTimer, setActiveTimer] = useState<SafetyTimer | null>(null);
 
   const fetchVouchers = useCallback(async () => {
     try {
@@ -48,10 +50,20 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  const fetchActiveTimer = useCallback(async () => {
+    try {
+      const res = await apiClient<{ timer: SafetyTimer | null }>('/api/safety/timers/active');
+      setActiveTimer(res.timer);
+    } catch {
+      // Ignore transient errors
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       void fetchVouchers();
-    }, [fetchVouchers])
+      void fetchActiveTimer();
+    }, [fetchVouchers, fetchActiveTimer])
   );
 
   const modeDisplay =
@@ -374,11 +386,23 @@ export default function ProfileScreen() {
           <Text style={styles.contactSavedText}>✓ Emergency contact saved!</Text>
         ) : null}
 
+        {activeTimer && (activeTimer.status === 'active' || activeTimer.status === 'alerted') ? (
+          <View style={styles.activeTimerBanner}>
+            <Text style={styles.activeTimerBannerText}>
+              {activeTimer.status === 'alerted'
+                ? '⚠️ Safety check-in overdue! Tap to confirm you are safe.'
+                : `🛡️ Safety Timer armed (${activeTimer.duration_minutes}m + ${activeTimer.grace_minutes}m grace)`}
+            </Text>
+          </View>
+        ) : null}
+
         <Pressable
           accessibilityRole="button"
           onPress={() => setBeaconModalVisible(true)}
           style={({ pressed }) => [styles.testBeaconBtn, pressed && styles.pressed]}>
-          <Text style={styles.testBeaconText}>🚨 Test Safety Beacon Preview</Text>
+          <Text style={styles.testBeaconText}>
+            {activeTimer ? '🛡️ Manage Safety Timer & Beacon' : '🚨 Open Safety Beacon & Timer'}
+          </Text>
         </Pressable>
       </View>
 
@@ -398,6 +422,7 @@ export default function ProfileScreen() {
         onClose={() => setBeaconModalVisible(false)}
         partnerName="Test Partner"
         meetingSpot="Gate 2, Nehru Park"
+        onTimerUpdated={setActiveTimer}
       />
       </ScrollView>
     </SafeAreaView>
@@ -537,6 +562,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     marginTop: 6,
+  },
+  activeTimerBanner: {
+    marginTop: 10,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  activeTimerBannerText: {
+    color: '#92400E',
+    fontSize: 12,
+    fontWeight: '700',
   },
   testBeaconBtn: {
     backgroundColor: '#FFFFFF',

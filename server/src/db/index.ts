@@ -144,6 +144,28 @@ export interface VoucherDoc {
   created_at: Date;
 }
 
+export interface SafetyTimerDoc {
+  id: string;
+  user_id: string;
+  invite_id: string | null;
+  partner_name: string;
+  meeting_spot: string;
+  duration_minutes: number;
+  grace_minutes: number;
+  emergency_contact: string;
+  last_lat: number;
+  last_lng: number;
+  status: 'active' | 'alerted' | 'acknowledged' | 'dispatched' | 'completed' | 'cancelled';
+  expires_at: Date;
+  grace_expires_at: Date;
+  alerted_at: Date | null;
+  acknowledged_at: Date | null;
+  dispatched_at: Date | null;
+  dispatch_payload: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
 interface MemoryServerHandle {
   stop: () => Promise<boolean>;
   getUri: () => string;
@@ -219,6 +241,11 @@ export function vouchersCollection(): Collection<VoucherDoc> {
   return db.collection<VoucherDoc>('vouchers');
 }
 
+export function safetyTimersCollection(): Collection<SafetyTimerDoc> {
+  if (!db) throw new Error('Database not initialized. Call initDb() first.');
+  return db.collection<SafetyTimerDoc>('safety_timers');
+}
+
 export async function initDb(): Promise<void> {
   await getDb();
 
@@ -252,6 +279,10 @@ export async function initDb(): Promise<void> {
     vouchersCollection().createIndex({ code: 1 }, { unique: true }),
     vouchersCollection().createIndex({ invite_id: 1, user_id: 1 }, { unique: true }),
     vouchersCollection().createIndex({ user_id: 1, created_at: -1 }),
+
+    safetyTimersCollection().createIndex({ id: 1 }, { unique: true }),
+    safetyTimersCollection().createIndex({ user_id: 1, status: 1, created_at: -1 }),
+    safetyTimersCollection().createIndex({ invite_id: 1, status: 1 }),
   ]);
 }
 

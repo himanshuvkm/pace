@@ -362,6 +362,7 @@ export default function InvitesScreen() {
         <SafetyBeaconModal
           visible={!!activeBeaconInvite}
           onClose={() => setActiveBeaconInvite(null)}
+          inviteId={activeBeaconInvite.id}
           partnerName={filter === 'incoming' ? activeBeaconInvite.sender?.name : activeBeaconInvite.receiver?.name}
           meetingSpot={activeBeaconInvite.meeting_spot_name}
           meetingTime={activeBeaconInvite.target_time}

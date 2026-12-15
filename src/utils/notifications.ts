@@ -69,3 +69,66 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     return null;
   }
 }
+
+export async function scheduleSafetyCheckInNotifications(params: {
+  timerId: string;
+  expiresAtIso: string;
+  graceExpiresAtIso: string;
+  partnerName: string;
+  meetingSpot: string;
+}): Promise<string[]> {
+  if (Platform.OS === 'web') {
+    return [];
+  }
+
+  const ids: string[] = [];
+  try {
+    const expiresDate = new Date(params.expiresAtIso);
+    const graceDate = new Date(params.graceExpiresAtIso);
+    const now = Date.now();
+
+    if (expiresDate.getTime() > now) {
+      const checkInId = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Are you safe? 🚨',
+          body: `Your run timer with ${params.partnerName} near ${params.meetingSpot} ended. Tap to check in within 30 min.`,
+          sound: 'default',
+          data: { type: 'safety_check', timerId: params.timerId },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: expiresDate,
+        },
+      });
+      ids.push(checkInId);
+    }
+
+    if (graceDate.getTime() > now) {
+      const dispatchId = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Emergency Safety Dispatch 🚨',
+          body: 'Safety timer grace period expired! Open RunMate to send your GPS coordinates to your emergency contact.',
+          sound: 'default',
+          data: { type: 'safety_dispatched', timerId: params.timerId },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: graceDate,
+        },
+      });
+      ids.push(dispatchId);
+    }
+  } catch {
+    // Non-fatal on simulators or denied notification permission
+  }
+  return ids;
+}
+
+export async function cancelScheduledSafetyNotifications(notificationIds: string[]): Promise<void> {
+  if (Platform.OS === 'web' || notificationIds.length === 0) return;
+  await Promise.all(
+    notificationIds.map((id) =>
+      Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined)
+    )
+  );
+}

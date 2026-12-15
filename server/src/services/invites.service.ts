@@ -8,6 +8,7 @@ import {
 } from '../db';
 import { sendPushNotification } from './notifications.service';
 import { finalizeCompletedRun } from './runs.service';
+import { completeSafetyTimersForInvite } from './safety.service';
 
 export interface CreateInviteInput {
   receiver_id: string;
@@ -366,6 +367,7 @@ export async function updateInviteStatus(
     }
 
     await finalizeCompletedRun(updated);
+    await completeSafetyTimersForInvite(inviteId);
 
     const partnerId = invite.sender_id === userId ? invite.receiver_id : invite.sender_id;
     void sendPushNotification(partnerId, {
