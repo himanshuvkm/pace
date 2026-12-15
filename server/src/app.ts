@@ -9,6 +9,7 @@ import { usersRouter } from './routes/users.routes';
 import { runsRouter } from './routes/runs.routes';
 import { safetyRouter } from './routes/safety.routes';
 import { getUploadsRoot } from './services/avatar.service';
+import { checkDbHealth } from './db';
 
 export function createApp() {
   const app = express();
@@ -16,8 +17,21 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use('/uploads', express.static(getUploadsRoot()));
 
-  app.get('/health', (req, res) => {
-    res.json({ status: 'ok', service: 'runmate-api' });
+  app.get('/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'runmate-api',
+      uptimeSec: Math.round(process.uptime()),
+    });
+  });
+
+  app.get('/ready', async (_req, res) => {
+    const dbHealth = await checkDbHealth();
+    if (!dbHealth.ok) {
+      res.status(503).json({ status: 'not_ready', db: dbHealth });
+      return;
+    }
+    res.status(200).json({ status: 'ready', db: dbHealth });
   });
 
   app.use('/api/auth', authRouter);

@@ -1,4 +1,5 @@
-import { MongoClient, Db, Collection, MongoServerError } from 'mongodb';
+import { MongoClient, Db, Collection, MongoServerError, type MongoClientOptions } from 'mongodb';
+import { runMigrations } from './migrations';
 
 export interface StravaStats {
   verified_avg_pace_min_per_km: number;
@@ -166,6 +167,12 @@ export interface SafetyTimerDoc {
   updated_at: Date;
 }
 
+export interface MigrationDoc {
+  id: string;
+  description: string;
+  applied_at: Date;
+}
+
 interface MemoryServerHandle {
   stop: () => Promise<boolean>;
   getUri: () => string;
@@ -174,6 +181,7 @@ interface MemoryServerHandle {
 let client: MongoClient | null = null;
 let db: Db | null = null;
 let memoryServer: MemoryServerHandle | null = null;
+let activeDbMode: 'cloud' | 'local' | 'memory' = 'local';
 
 function resolveDbName(uri: string): string {
   if (process.env.MONGODB_DB_NAME?.trim()) {
@@ -189,18 +197,40 @@ function resolveDbName(uri: string): string {
   return 'pace';
 }
 
+function resolveMongoOptions(isMemory: boolean): MongoClientOptions {
+  const maxPoolSize = Number(process.env.MONGODB_MAX_POOL_SIZE) || 20;
+  const minPoolSize = Number(process.env.MONGODB_MIN_POOL_SIZE) || (isMemory ? 0 : 2);
+  const serverSelectionTimeoutMS = Number(process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS) || 5000;
+  const socketTimeoutMS = Number(process.env.MONGODB_SOCKET_TIMEOUT_MS) || 30000;
+
+  return {
+    maxPoolSize,
+    minPoolSize,
+    serverSelectionTimeoutMS,
+    socketTimeoutMS,
+    retryWrites: true,
+  };
+}
+
 export async function getDb(): Promise<Db> {
   if (db) return db;
 
-  let uri = process.env.MONGODB_URI?.trim() || 'mongodb://127.0.0.1:27017/pace';
+  const configuredUri = process.env.MONGODB_URI?.trim();
+  let uri = configuredUri || (process.env.NODE_ENV === 'test' ? 'memory://' : 'mongodb://127.0.0.1:27017/pace');
+  const isMemory = uri === 'memory://';
 
-  if (uri === 'memory://') {
+  if (isMemory) {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
     memoryServer = await MongoMemoryServer.create();
     uri = memoryServer.getUri();
+    activeDbMode = 'memory';
+  } else if (uri.startsWith('mongodb+srv://')) {
+    activeDbMode = 'cloud';
+  } else {
+    activeDbMode = 'local';
   }
 
-  client = new MongoClient(uri);
+  client = new MongoClient(uri, resolveMongoOptions(isMemory));
   await client.connect();
   db = client.db(resolveDbName(uri));
   return db;
@@ -246,44 +276,35 @@ export function safetyTimersCollection(): Collection<SafetyTimerDoc> {
   return db.collection<SafetyTimerDoc>('safety_timers');
 }
 
+export function migrationsCollection(): Collection<MigrationDoc> {
+  if (!db) throw new Error('Database not initialized. Call initDb() first.');
+  return db.collection<MigrationDoc>('migrations');
+}
+
 export async function initDb(): Promise<void> {
   await getDb();
+  await runMigrations();
+}
 
-  await Promise.all([
-    usersCollection().createIndex({ id: 1 }, { unique: true }),
-    usersCollection().createIndex({ email: 1 }, { unique: true }),
-    usersCollection().createIndex(
-      { google_id: 1 },
-      { unique: true, partialFilterExpression: { google_id: { $type: 'string' } } }
-    ),
-    usersCollection().createIndex({ onboarding_completed: 1 }),
-
-    invitesCollection().createIndex({ id: 1 }, { unique: true }),
-    invitesCollection().createIndex({ sender_id: 1, created_at: -1 }),
-    invitesCollection().createIndex({ receiver_id: 1, created_at: -1 }),
-
-    chatMessagesCollection().createIndex({ id: 1 }, { unique: true }),
-    chatMessagesCollection().createIndex({ invite_id: 1, sent_at: 1 }),
-
-    routesCollection().createIndex({ id: 1 }, { unique: true }),
-    routesCollection().createIndex({ is_public: 1, created_at: -1 }),
-
-    runReviewsCollection().createIndex({ id: 1 }, { unique: true }),
-    runReviewsCollection().createIndex({ invite_id: 1, reviewer_id: 1 }, { unique: true }),
-    runReviewsCollection().createIndex({ reviewee_id: 1, created_at: -1 }),
-
-    cafePartnersCollection().createIndex({ id: 1 }, { unique: true }),
-    cafePartnersCollection().createIndex({ active: 1 }),
-
-    vouchersCollection().createIndex({ id: 1 }, { unique: true }),
-    vouchersCollection().createIndex({ code: 1 }, { unique: true }),
-    vouchersCollection().createIndex({ invite_id: 1, user_id: 1 }, { unique: true }),
-    vouchersCollection().createIndex({ user_id: 1, created_at: -1 }),
-
-    safetyTimersCollection().createIndex({ id: 1 }, { unique: true }),
-    safetyTimersCollection().createIndex({ user_id: 1, status: 1, created_at: -1 }),
-    safetyTimersCollection().createIndex({ invite_id: 1, status: 1 }),
-  ]);
+export async function checkDbHealth(): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  mode: 'cloud' | 'local' | 'memory';
+}> {
+  const startedAt = Date.now();
+  try {
+    if (!db) {
+      return { ok: false, latencyMs: 0, mode: activeDbMode };
+    }
+    const ping = await db.command({ ping: 1 });
+    return {
+      ok: ping.ok === 1,
+      latencyMs: Date.now() - startedAt,
+      mode: activeDbMode,
+    };
+  } catch {
+    return { ok: false, latencyMs: Date.now() - startedAt, mode: activeDbMode };
+  }
 }
 
 export async function closeDb(): Promise<void> {

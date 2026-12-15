@@ -3,7 +3,7 @@ dotenv.config();
 
 import http from 'http';
 import { createApp } from './app';
-import { initDb } from './db';
+import { closeDb, initDb } from './db';
 import { seedInitialData } from './db/seeds';
 import { assertAuthConfig } from './services/auth.service';
 import { setupWebSocketServer } from './ws';
@@ -17,12 +17,26 @@ async function start() {
   await seedInitialData();
   const app = createApp();
   const server = http.createServer(app);
-  setupWebSocketServer(server);
-  startSafetyTimerSweeper();
+  const wss = setupWebSocketServer(server);
+  const stopSweeper = startSafetyTimerSweeper();
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`[RunMate Server] Listening on http://0.0.0.0:${PORT} (HTTP & WebSockets)`);
   });
+
+  const shutdown = async (signal: string) => {
+    console.log(`[RunMate Server] Received ${signal}, shutting down gracefully...`);
+    stopSweeper();
+    wss.close();
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    await closeDb();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
 start().catch((err) => {
