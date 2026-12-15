@@ -161,14 +161,14 @@ The remaining work is divided into **7 progressive, modular phases**:
 ### Phase 6: Strava Activity Sync, Photo Uploads & Automated Safety Timers
 **Objective:** Eliminate pace dishonesty, provide authentic visual profiles, and enhance emergency safety automation.
 
-- [ ] **6.1 Strava OAuth & Activity Telemetry Sync**
+- [x] **6.1 Strava OAuth & Activity Telemetry Sync**
   - Implement Strava API integration (OAuth2 flow via `expo-auth-session`).
   - Pull runner's last 10 activities: calculate verified average training pace, longest recent run, and 5K/10K bests.
   - Display "Verified Strava Athlete" badge on runner card and profile.
-- [ ] **6.2 Profile Avatar Upload**
+- [x] **6.2 Profile Avatar Upload**
   - Integrate `expo-image-picker` for authentic photo capture or gallery upload.
   - Backend image upload handler with file size validation and thumbnail generation.
-- [ ] **6.3 Automated Safety Beacon Timer (Dead-Man's Switch)**
+- [x] **6.3 Automated Safety Beacon Timer (Dead-Man's Switch)**
   - Add safety timer configuration to `SafetyBeaconModal`: runner sets estimated run duration (e.g., 45 minutes).
   - If the run is not marked `completed` within duration + 30 minutes grace period, the app triggers a persistent push alert: *"Are you safe?"*.
   - If unacknowledged, automatically send emergency SMS / WhatsApp dispatch with last known GPS coordinates.
@@ -178,18 +178,18 @@ The remaining work is divided into **7 progressive, modular phases**:
 ### Phase 7: Production Hardening, Cloud DB Migration & EAS Cloud Builds
 **Objective:** Transition codebase from development/prototype to scalable production infrastructure.
 
-- [ ] **7.1 Cloud PostgreSQL Migration**
-  - Configure dual database adapter in `server/src/db/index.ts`:
-    - If `DATABASE_URL` is set, connect via `pg` connection pool (AWS RDS, Supabase, Neon).
-    - If unset, fallback to embedded `@electric-sql/pglite` for local zero-config development.
-  - Create SQL migration runner for schema updates.
-- [ ] **7.2 API Security & Rate Limiting**
+- [x] **7.1 Cloud Database Hardening & Migrations (MongoDB)**
+  - Configure dual MongoDB adapter in `server/src/db/index.ts`:
+    - When `MONGODB_URI` points to Cloud MongoDB Atlas (`mongodb+srv://...`) or local `mongod`, connect with configurable connection pooling (`maxPoolSize`, `minPoolSize`, timeouts).
+    - When `MONGODB_URI=memory://` (or `NODE_ENV=test`), fallback to embedded `mongodb-memory-server` for zero-config development & tests.
+  - Create versioned, idempotent migration runner (`server/src/db/migrations.ts`) and `/health` + `/ready` readiness probes.
+- [x] **7.2 API Security & Rate Limiting**
   - Add `helmet`, CORS restriction, and `express-rate-limit` to API server.
   - Implement request validation using `zod` schemas for all endpoints.
-- [ ] **7.3 EAS Cloud Builds & Native Configuration**
+- [x] **7.3 EAS Cloud Builds & Native Configuration**
   - Configure `eas.json` with development, preview, and production build profiles.
-  - Set up Android permissions in `app.json` (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`).
-  - Execute end-to-end smoke tests on physical devices or emulators.
+  - Set up Android permissions in `app.json` (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `CAMERA`, `POST_NOTIFICATIONS`) and iOS usage descriptions.
+  - Execute end-to-end smoke tests (`server/tests/e2e-smoke.test.ts`).
 
 ---
 

@@ -8,7 +8,13 @@
     "scheme": "pace",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.anonymous.pace",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RunMate uses your location to discover nearby pace partners and verify meeting spot arrivals.",
+        "NSCameraUsageDescription": "RunMate uses your camera so you can take an athletic passport profile photo.",
+        "NSPhotoLibraryUsageDescription": "RunMate uses your photo library so you can upload an authentic profile picture."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +27,9 @@
       "package": "com.anonymous.pace",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
       ]
     },
     "web": {
