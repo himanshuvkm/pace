@@ -7,6 +7,8 @@ import {
   importGpxRoute,
   serializeRouteToGpx,
 } from '../services/routes.service';
+import { validateBody } from '../middleware/validate.middleware';
+import { createRouteSchema, importGpxSchema } from '../schemas/api.schemas';
 
 export const routesRouter = Router();
 
@@ -42,66 +44,30 @@ routesRouter.get('/:id/gpx', async (req: Request, res: Response) => {
   }
 });
 
-routesRouter.post('/', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const {
-    title,
-    description,
-    distance_km,
-    surface_type,
-    surface_breakdown,
-    elevation_gain_m,
-    elevation_profile,
-    location_name,
-    waypoints,
-    is_public,
-  } = req.body || {};
-
-  const hasWaypoints = Array.isArray(waypoints) && waypoints.length >= 2;
-  if (!title || !location_name || (!distance_km && !hasWaypoints)) {
-    res.status(400).json({ error: 'Title, location_name, and either distance_km or >= 2 waypoints are required' });
-    return;
+routesRouter.post(
+  '/',
+  requireAuth,
+  validateBody(createRouteSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const route = await createRoute(req.userId!, req.body);
+      res.status(201).json({ route });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ error: error.message || 'Could not create route' });
+    }
   }
+);
 
-  try {
-    const route = await createRoute(req.userId!, {
-      title,
-      description,
-      distance_km: distance_km !== undefined ? Number(distance_km) : undefined,
-      surface_type,
-      surface_breakdown,
-      elevation_gain_m: elevation_gain_m !== undefined ? Number(elevation_gain_m) : undefined,
-      elevation_profile: Array.isArray(elevation_profile) ? elevation_profile : undefined,
-      location_name,
-      waypoints,
-      is_public,
-    });
-    res.status(201).json({ route });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.message || 'Could not create route' });
+routesRouter.post(
+  '/import-gpx',
+  requireAuth,
+  validateBody(importGpxSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const route = await importGpxRoute(req.userId!, req.body);
+      res.status(201).json({ route });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ error: error.message || 'Could not import GPX route' });
+    }
   }
-});
-
-routesRouter.post('/import-gpx', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const { gpx_xml, title, description, surface_type, surface_breakdown, location_name, is_public } =
-    req.body || {};
-
-  if (!gpx_xml || typeof gpx_xml !== 'string') {
-    res.status(400).json({ error: 'gpx_xml string is required' });
-    return;
-  }
-
-  try {
-    const route = await importGpxRoute(req.userId!, {
-      gpx_xml,
-      title,
-      description,
-      surface_type,
-      surface_breakdown,
-      location_name,
-      is_public,
-    });
-    res.status(201).json({ route });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.message || 'Could not import GPX route' });
-  }
-});
+);

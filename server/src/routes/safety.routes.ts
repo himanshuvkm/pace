@@ -6,6 +6,8 @@ import {
   getActiveSafetyTimer,
   startSafetyTimer,
 } from '../services/safety.service';
+import { validateBody } from '../middleware/validate.middleware';
+import { startSafetyTimerSchema } from '../schemas/api.schemas';
 
 export const safetyRouter = Router();
 
@@ -18,39 +20,19 @@ safetyRouter.get('/timers/active', requireAuth, async (req: AuthenticatedRequest
   }
 });
 
-safetyRouter.post('/timers', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const {
-    invite_id,
-    partner_name,
-    meeting_spot,
-    duration_minutes,
-    grace_minutes,
-    emergency_contact,
-    lat,
-    lng,
-  } = req.body || {};
-
-  if (duration_minutes === undefined || typeof Number(duration_minutes) !== 'number') {
-    res.status(400).json({ error: 'duration_minutes is required' });
-    return;
+safetyRouter.post(
+  '/timers',
+  requireAuth,
+  validateBody(startSafetyTimerSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const timer = await startSafetyTimer(req.userId!, req.body);
+      res.status(201).json({ timer });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ error: error.message || 'Could not start safety timer' });
+    }
   }
-
-  try {
-    const timer = await startSafetyTimer(req.userId!, {
-      invite_id: invite_id ? String(invite_id) : null,
-      partner_name: partner_name ? String(partner_name) : undefined,
-      meeting_spot: meeting_spot ? String(meeting_spot) : undefined,
-      duration_minutes: Number(duration_minutes),
-      grace_minutes: grace_minutes !== undefined ? Number(grace_minutes) : 30,
-      emergency_contact: emergency_contact ? String(emergency_contact) : undefined,
-      lat: lat !== undefined ? Number(lat) : undefined,
-      lng: lng !== undefined ? Number(lng) : undefined,
-    });
-    res.status(201).json({ timer });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.message || 'Could not start safety timer' });
-  }
-});
+);
 
 safetyRouter.post('/timers/:id/acknowledge', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {

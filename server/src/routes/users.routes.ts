@@ -9,6 +9,8 @@ import {
   removeUserAvatar,
   uploadUserAvatar,
 } from '../services/avatar.service';
+import { validateBody } from '../middleware/validate.middleware';
+import { pushTokenSchema, stravaSyncSchema, updateProfileSchema } from '../schemas/api.schemas';
 
 export const usersRouter = Router();
 
@@ -69,14 +71,19 @@ usersRouter.delete('/avatar', requireAuth, async (req: AuthenticatedRequest, res
   }
 });
 
-usersRouter.post('/strava/sync', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const result = await syncStravaActivities(req.userId!, req.body || {});
-    res.status(200).json(result);
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.message || 'Could not sync Strava activities' });
+usersRouter.post(
+  '/strava/sync',
+  requireAuth,
+  validateBody(stravaSyncSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await syncStravaActivities(req.userId!, req.body);
+      res.status(200).json(result);
+    } catch (error: any) {
+      res.status(error.status || 500).json({ error: error.message || 'Could not sync Strava activities' });
+    }
   }
-});
+);
 
 usersRouter.delete('/strava', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -87,28 +94,34 @@ usersRouter.delete('/strava', requireAuth, async (req: AuthenticatedRequest, res
   }
 });
 
-usersRouter.post('/push-token', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const { push_token } = req.body || {};
-  if (!push_token || typeof push_token !== 'string') {
-    res.status(400).json({ error: 'Valid push_token string is required' });
-    return;
+usersRouter.post(
+  '/push-token',
+  requireAuth,
+  validateBody(pushTokenSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const { push_token } = req.body;
+    try {
+      const user = await updateUserPushToken(req.userId!, push_token);
+      res.status(200).json({ success: true, user });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ error: error.message || 'Could not update push token' });
+    }
   }
-  try {
-    const user = await updateUserPushToken(req.userId!, push_token);
-    res.status(200).json({ success: true, user });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.message || 'Could not update push token' });
-  }
-});
+);
 
-usersRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const user = await updateUserProfile(req.userId!, req.body || {});
-    res.status(200).json({ user });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.message || 'Could not update profile' });
+usersRouter.patch(
+  '/profile',
+  requireAuth,
+  validateBody(updateProfileSchema),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const user = await updateUserProfile(req.userId!, req.body);
+      res.status(200).json({ user });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ error: error.message || 'Could not update profile' });
+    }
   }
-});
+);
 
 usersRouter.get('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
