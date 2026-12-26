@@ -1,367 +1,437 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Radius } from '@/constants/theme';
-import { Runner } from '@/types/runner';
+import { BlockRunner } from '@/components/block-runner';
+import { useEffect, useState } from 'react';
+import { View, Text, Pressable, ScrollView, TextInput, FlatList, Modal, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import Icon from '@expo/vector-icons/MaterialIcons';
+import { router } from 'expo-router';
+import { type } from '@/constants/pace';
 import { useRunMode } from '@/context/mode-context';
-import { apiClient } from '@/api/client';
-import { ModeToggle } from '@/components/mode-toggle';
-import { RunnerCard } from '@/components/runner-card';
-import { SendInviteModal } from '@/components/send-invite-modal';
+import { useAuth } from '@/context/auth-context';
+import { apiClient, resolveAssetUrl } from '@/api/client';
 import { useUserLocation } from '@/hooks/use-user-location';
-import { MapSearchBar } from '@/components/map-search-bar';
+import { Runner } from '@/types/runner';
+import { RunnerCard, Portrait, clockTime } from '@/components/runner-card';
 import { NativeMapView } from '@/components/native-map-view';
+import { MapSearchBar } from '@/components/map-search-bar';
+import { SegmentedControl } from '@/components/segmented-control';
+import { SendInviteModal } from '@/components/send-invite-modal';
 
 export default function DiscoverScreen() {
-  const insets = useSafeAreaInsets();
-  const { mode, theme } = useRunMode();
-  const {
-    coords,
-    addressName,
-    isGpsActive,
-    loading: locationLoading,
-    refreshLocation,
-    setManualLocation,
-    searchLocation,
-  } = useUserLocation();
-
-  const [runners, setRunners] = useState<Runner[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [radiusKm, setRadiusKm] = useState(10);
-  const [viewMode, setViewMode] = useState<'map' | 'feed'>('map');
-
-  const [selectedRunner, setSelectedRunner] = useState<Runner | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [successBanner, setSuccessBanner] = useState<string | null>(null);
-
-  const fetchRunners = useCallback(async () => {
-    try {
-      const res = await apiClient<{ runners: Runner[] }>(
-        `/api/runners?mode=${mode}&radius=${radiusKm}&lat=${coords.lat}&lng=${coords.lng}`
-      );
-      setRunners(res.runners || []);
-    } catch {
-      // Handle error gracefully
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [mode, radiusKm, coords.lat, coords.lng]);
-
+  const { user } = useAuth();
+  const { colors: c, mode, setMode, dark, toggleDark, route, selectRoute } = useRunMode();
+  const loc = useUserLocation();
+  const center = route?.waypoints[0] ?? loc.coords;
+  const { lat, lng } = center;
+  const [radius, setRadius] = useState(3);
+  const [view, setView] = useState<'feed' | 'map'>('feed');
+  const [panel, setPanel] = useState<'location' | 'filters' | null>(null);
+  const [query, setQuery] = useState('');
+  const [slot, setSlot] = useState('Any');
+  const [pace, setPace] = useState('Any');
+  const [verified, setVerified] = useState(false);
+  const [profile, setProfile] = useState<Runner | null>(null);
+  const [invite, setInvite] = useState<Runner | null>(null);
+  const [sent, setSent] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [reload, refresh] = useState(0);
+  const url = '/api/runners?mode=' + mode + '&radius=' + radius + '&lat=' + lat + '&lng=' + lng;
+  const [result, setResult] = useState<{
+    url: string;
+    data: Runner[];
+    error?: boolean;
+    reload: number;
+  }>();
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const res = await apiClient<{ runners: Runner[] }>(
-          `/api/runners?mode=${mode}&radius=${radiusKm}&lat=${coords.lat}&lng=${coords.lng}`
-        );
-        if (!cancelled) setRunners(res.runners || []);
-      } catch {
-        // Handle error gracefully
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
+    let active = true;
+    apiClient<{ runners: Runner[] }>(url)
+      .then(({ runners }) => {
+        if (active) {
+          setResult({ url, data: runners, reload });
+          setIndex(0);
+        }
+      })
+      .catch(() => {
+        if (active) setResult({ url, data: [], error: true, reload });
+      });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [mode, radiusKm, coords.lat, coords.lng]);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchRunners();
+  }, [url, reload]);
+  const runners = (result?.url === url ? result.data : []).filter((r) => {
+    const p = r.pace_min_per_km;
+    return (
+      (!verified || r.strava_verified) &&
+      (slot === 'Any' ||
+        r.preferred_time_slot === slot.toLowerCase() ||
+        r.preferred_time_slot === 'flexible') &&
+      (pace === 'Any' || (pace === '<5' ? p < 5 : pace === '5–6' ? p >= 5 && p <= 6 : p > 6)) &&
+      [r.name, r.bio, ...r.running_vibe, clockTime(Math.round(p * 60))]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    );
+  });
+  const i = index % Math.max(1, runners.length);
+  const current = runners[i];
+  const hour = new Date().getHours();
+  const avatar = resolveAssetUrl(user?.avatar_thumbnail_url || user?.avatar_url);
+  const title = { fontFamily: type.display, fontSize: 20, color: c.ink };
+  const label = { fontFamily: type.label, fontSize: 14, color: c.secondary };
+  const openInvite = (r: Runner) => {
+    setProfile(null);
+    setInvite(r);
   };
-
-  const handleOpenInvite = (runner: Runner) => {
-    setSelectedRunner(runner);
-    setModalVisible(true);
-  };
-
-  const handleInviteSuccess = () => {
-    setSuccessBanner('Rendezvous proposal dispatched! Check your Invites inbox.');
-    setTimeout(() => setSuccessBanner(null), 4000);
-  };
-
-  const handleSelectPreset = (lat: number, lng: number, name: string) => {
-    setManualLocation(lat, lng, name);
-  };
-
-  return (
-    <View style={styles.container}>
-      {/* Top Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>Discover Runners</Text>
-        </View>
-
-        {/* Dual Mode Switch */}
-        <ModeToggle />
-
-        <Text style={[styles.kicker, { color: theme.primary }]}>{theme.kicker}</Text>
-
-        {/* Controls: Radius Filter & Map / Feed Switch */}
-        <View style={styles.controlsRow}>
-          {/* Radius Selector */}
-          <View style={styles.radiusPills}>
-            {[3, 5, 10].map((r) => (
-              <Pressable
-                key={r}
-                accessibilityRole="button"
-                onPress={() => setRadiusKm(r)}
-                style={[
-                  styles.radiusPill,
-                  radiusKm === r && { backgroundColor: theme.primary, borderColor: theme.primary },
-                ]}>
-                <Text style={[styles.radiusText, radiusKm === r && styles.selectedRadiusText]}>
-                  {r} km
-                </Text>
-              </Pressable>
-            ))}
+  const header = (
+    <View style={{ gap: 12, paddingVertical: 12 }}>
+      <View style={s.row}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setPanel(panel === 'location' ? null : 'location')}
+          style={{ flex: 1, gap: 4, minHeight: 44 }}
+        >
+          <Text style={label}>
+            Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'},{' '}
+            {user?.name.split(' ')[0]}
+          </Text>
+          <View style={[s.row, { gap: 3 }]}>
+            <Icon name="location-on" size={19} color={c.accent} />
+            <Text numberOfLines={1} style={[label, { fontSize: 16, color: c.ink, flexShrink: 1 }]}>
+              {route?.location_name ?? (loc.loading ? 'Locating…' : loc.addressName)}
+            </Text>
+            <Icon name="expand-more" size={19} color={c.secondary} />
           </View>
-
-          {/* View Toggle */}
-          <View style={styles.viewToggle}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setViewMode('map')}
-              style={[styles.toggleBtn, viewMode === 'map' && styles.toggleBtnActive]}>
-              <Text style={[styles.toggleBtnText, viewMode === 'map' && styles.toggleTextActive]}>
-                🗺️ Map
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setViewMode('feed')}
-              style={[styles.toggleBtn, viewMode === 'feed' && styles.toggleBtnActive]}>
-              <Text style={[styles.toggleBtnText, viewMode === 'feed' && styles.toggleTextActive]}>
-                📋 Feed
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-
-      {/* Geocoding Search & GPS Bar */}
-      <MapSearchBar
-        onSearch={searchLocation}
-        onSelectPreset={handleSelectPreset}
-        onRecenterGps={refreshLocation}
-        currentAddress={addressName}
-        isGpsActive={isGpsActive}
-        loading={locationLoading}
-      />
-
-      {/* Success Notification Banner */}
-      {successBanner ? (
-        <View style={[styles.banner, { backgroundColor: theme.light, borderColor: theme.primary }]}>
-          <Text style={[styles.bannerText, { color: theme.primary }]}>✓ {successBanner}</Text>
-        </View>
-      ) : null}
-
-      {/* Main Content Area */}
-      {loading ? (
-        <View style={styles.loaderCenter}>
-          <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={styles.loaderText}>Scanning runners within {radiusKm} km...</Text>
-        </View>
-      ) : viewMode === 'map' ? (
-        <View style={styles.mapWrapper}>
-          <NativeMapView
-            userLat={coords.lat}
-            userLng={coords.lng}
-            radiusKm={radiusKm}
-            runners={runners}
-            onLocationChange={(lat, lng) => setManualLocation(lat, lng)}
-            onInvite={handleOpenInvite}
-            addressName={addressName}
-            isGpsActive={isGpsActive}
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={runners}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.primary}
-            />
-          }
-          renderItem={({ item }) => (
-            <RunnerCard runner={item} onInvite={handleOpenInvite} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Use current location"
+          disabled={loc.loading}
+          style={[s.circle, { backgroundColor: c.white }]}
+          onPress={() => {
+            selectRoute(null);
+            void loc.refreshLocation();
+          }}
+        >
+          <Icon name="my-location" size={20} color={loc.isGpsActive && !route ? c.accent : c.muted} />
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Toggle dark mode"
+          accessibilityRole="button"
+          style={[s.circle, { backgroundColor: c.white }]}
+          onPress={toggleDark}
+        >
+          <Icon name={dark ? 'light-mode' : 'dark-mode'} size={22} color={c.ink} />
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Your profile"
+          accessibilityRole="button"
+          style={[s.circle, { backgroundColor: c.mist }]}
+          onPress={() => router.push('/profile')}
+        >
+          {avatar ? (
+            <Image source={avatar} style={s.circle} />
+          ) : (
+            <Text style={label}>{user?.name[0]}</Text>
           )}
-          ListEmptyComponent={
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyIcon}>🏃‍♂️</Text>
-              <Text style={styles.emptyTitle}>No runners found nearby</Text>
-              <Text style={styles.emptySubtitle}>
-                Try expanding your search radius to 10 km, moving your search pin, or switching between Athletic and Social modes.
-              </Text>
-            </View>
-          }
+        </Pressable>
+      </View>
+      {loc.errorMsg && panel !== 'location' && !route && (
+        <Text accessibilityRole="alert" style={{ color: c.accent, fontSize: 13 }}>
+          {loc.errorMsg}
+        </Text>
+      )}
+      {route && (
+        <Pressable style={[s.row, { minHeight: 44 }]} onPress={() => selectRoute(null)}>
+          <Text style={[label, { flex: 1 }]}>Planning · {route.title}</Text>
+          <Icon name="close" color={c.ink} size={20} />
+        </Pressable>
+      )}
+      {panel === 'location' && (
+        <MapSearchBar
+          currentAddress={loc.addressName}
+          isGpsActive={loc.isGpsActive}
+          loading={loc.loading}
+          error={loc.errorMsg}
+          onRecenterGps={() => {
+            selectRoute(null);
+            void loc.refreshLocation();
+          }}
+          onSearch={async (q) => {
+            const ok = await loc.searchLocation(q);
+            if (ok) {
+              selectRoute(null);
+              setPanel(null);
+            }
+            return ok;
+          }}
         />
       )}
-
-      {/* Send Invite Modal */}
-      <SendInviteModal
-        visible={modalVisible}
-        runner={selectedRunner}
-        initialMeetingSpot={addressName}
-        initialDistanceKm={selectedRunner?.preferred_distance_km || 5.0}
-        onClose={() => setModalVisible(false)}
-        onSuccess={handleInviteSuccess}
+      <SegmentedControl
+        options={[
+          ['pace_partner', 'Pace Partner'],
+          ['running_date', 'Running Date'],
+        ]}
+        value={mode}
+        onChange={setMode}
       />
+      <View style={s.row}>
+        <View style={[s.row, s.field, { backgroundColor: c.white, borderColor: c.line }]}>
+          <Icon name="search" size={20} color={c.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            style={{ flex: 1, color: c.ink, fontFamily: type.body, fontSize: 15, minHeight: 44 }}
+            placeholder="Search pace, interest or runner"
+            placeholderTextColor={c.muted}
+            clearButtonMode="while-editing"
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Advanced filters"
+          onPress={() => setPanel(panel === 'filters' ? null : 'filters')}
+          style={[
+            s.circle,
+            { backgroundColor: panel === 'filters' || verified || slot !== 'Any' ? c.mist : c.white },
+          ]}
+        >
+          <Icon name="tune" size={22} color={c.ink} />
+        </Pressable>
+      </View>
+      {panel === 'filters' && (
+        <>
+          <Text style={label}>Pace in min/km</Text>
+          <SegmentedControl
+            compact
+            value={pace}
+            options={['Any', '<5', '5–6', '>6'].map((k) => [k, k])}
+            onChange={setPace}
+          />
+          <SegmentedControl
+            compact
+            value={slot}
+            options={['Any', 'Morning', 'Evening'].map((k) => [k, k])}
+            onChange={setSlot}
+          />
+          <Pressable
+            style={[s.row, { minHeight: 44 }]}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: verified }}
+            onPress={() => setVerified(!verified)}
+          >
+            <Icon name={verified ? 'check-box' : 'check-box-outline-blank'} size={22} color={c.accent} />
+            <Text style={label}>Strava verified only</Text>
+          </Pressable>
+        </>
+      )}
+      <View style={s.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={'Radius ' + radius + ' km. Tap to change'}
+          onPress={() => setRadius(radius === 3 ? 5 : radius === 5 ? 10 : 3)}
+          style={[s.row, s.chip, { backgroundColor: c.lime }]}
+        >
+          <Icon name="radar" size={16} color="#1B4332" />
+          <Text style={[label, { color: '#1B4332', fontSize: 12 }]}>Within {radius} km</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setPanel(panel === 'filters' ? null : 'filters')}
+          style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={[label, { fontSize: 12, textAlign: 'center' }]}>
+            {pace === 'Any' ? 'All paces' : pace + ' /km'}
+          </Text>
+        </Pressable>
+        <View style={{ width: '36%' }}>
+          <SegmentedControl
+            compact
+            options={[
+              ['feed', 'Deck'],
+              ['map', 'Map'],
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        </View>
+      </View>
+      {sent && (
+        <Pressable onPress={() => setSent(false)}>
+          <Text accessibilityRole="alert" style={{ color: c.pine }}>
+            Invite sent. Follow it in Invites. ×
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.paper }}>
+      {view === 'map' ? (
+        <>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{ maxHeight: '49%', flexGrow: 0, paddingHorizontal: 20 }}
+          >
+            {header}
+          </ScrollView>
+          <NativeMapView
+            userLat={lat}
+            userLng={lng}
+            radiusKm={radius}
+            runners={runners}
+            onLocationChange={(a, b) => {
+              selectRoute(null);
+              void loc.setManualLocation(a, b);
+            }}
+            onInvite={openInvite}
+            addressName={route?.location_name ?? loc.addressName}
+            isGpsActive={!route && loc.isGpsActive}
+          />
+          <Text style={[label, { padding: 8 }]}>Approximate locations · Drag the center to explore</Text>
+          <FlatList
+            horizontal
+            style={{ flexGrow: 0 }}
+            data={runners}
+            keyExtractor={(r) => r.id}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => setProfile(item)}
+                style={[s.row, { padding: 12, backgroundColor: c.white, borderRadius: 18, margin: 6 }]}
+              >
+                <View style={{ width: 60, borderRadius: 14, overflow: 'hidden' }}>
+                  <Portrait runner={item} small />
+                </View>
+                <Text style={label}>
+                  {item.name}
+                  {'\n'}
+                  {clockTime(Math.round(item.pace_min_per_km * 60))} /km · {item.preferred_distance_km}{' '}
+                  km
+                </Text>
+              </Pressable>
+            )}
+          />
+        </>
+      ) : (
+        <FlatList
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+          data={runners.filter((r) => r !== current)}
+          numColumns={2}
+          columnWrapperStyle={{ gap: 12 }}
+          refreshing={!!result && result.reload !== reload}
+          onRefresh={() => refresh((n) => n + 1)}
+          keyExtractor={(r) => r.id}
+          ListHeaderComponent={
+            <>
+              {header}
+              {result?.url !== url ? (
+                <View
+                  style={{ height: 360, backgroundColor: c.surface, borderRadius: 24 }}
+                  accessibilityLabel="Loading runners"
+                />
+              ) : current ? (
+                <>
+                  <View style={[s.row, { justifyContent: 'space-between', marginVertical: 12 }]}>
+                    <Text style={title}>Top match near you</Text>
+                    <Text style={label}>
+                      {i + 1} of {runners.length}
+                    </Text>
+                  </View>
+                  <RunnerCard
+                    key={current.id}
+                    runner={current}
+                    onOpen={() => setProfile(current)}
+                    onNext={runners.length > 1 ? () => setIndex(i + 1) : undefined}
+                    onInvite={openInvite}
+                  />
+                  {runners.length > 1 && (
+                    <Text style={[title, { marginVertical: 20 }]}>Nearby partners</Text>
+                  )}
+                </>
+              ) : (
+                <View style={{ paddingVertical: 38, gap: 12 }}>
+                  <Text style={title}>
+                    {result.error ? 'Couldn’t load runners' : 'No matches nearby'}
+                  </Text>
+                  <Text style={label}>
+                    {result.error
+                      ? 'Check your connection and pull to refresh.'
+                      : 'Try a wider radius or change your filters.'}
+                  </Text>
+                </View>
+              )}
+            </>
+          }
+          renderItem={({ item }) => (
+            <View
+              style={{
+                width: '48%',
+                borderRadius: 18,
+                backgroundColor: c.white,
+                overflow: 'hidden',
+                marginBottom: 14,
+              }}
+            >
+              <Pressable onPress={() => setProfile(item)}>
+                <Portrait runner={item} small />
+                <Text style={[label, { padding: 10, fontSize: 13 }]}>
+                  {clockTime(Math.round(item.pace_min_per_km * 60))} /km · {item.preferred_distance_km}{' '}
+                  km
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => openInvite(item)}
+                style={{
+                  minHeight: 44,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: c.surface,
+                }}
+              >
+                <Text style={[label, { color: c.accent }]}>Invite</Text>
+              </Pressable>
+            </View>
+          )}
+        />
+      )}
+      <Modal
+        visible={!!profile}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setProfile(null)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }}>
+          <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <Pressable onPress={() => setProfile(null)} style={{ minHeight: 44 }}>
+              <Text style={label}>Close</Text>
+            </Pressable>
+            {profile && <RunnerCard runner={profile} onInvite={openInvite} />}
+            {profile && (
+              <BlockRunner
+                id={profile.id}
+                onBlocked={() => {
+                  setProfile(null);
+                  refresh((n) => n + 1);
+                }}
+              />
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+      {invite && (
+        <SendInviteModal
+          visible
+          runner={invite}
+          initialDistanceKm={route?.distance_km ?? invite.preferred_distance_km}
+          onClose={() => setInvite(null)}
+          onSuccess={() => setSent(true)}
+        />
+      )}
+    </SafeAreaView>
+  );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  header: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  titleRow: {
-    marginBottom: 2,
-  },
-  kicker: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#0F172A',
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  radiusPills: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  radiusPill: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: Radius.button,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F1F5F9',
-  },
-  radiusText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  selectedRadiusText: {
-    color: '#FFFFFF',
-  },
-  viewToggle: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: Radius.control,
-    padding: 2,
-    gap: 2,
-  },
-  toggleBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderRadius: Radius.button,
-  },
-  toggleBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  toggleBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  toggleTextActive: {
-    color: '#0F172A',
-  },
-  banner: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  bannerText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  loaderCenter: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loaderText: {
-    marginTop: 12,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  mapWrapper: {
-    flex: 1,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    paddingBottom: 80,
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 32,
-    alignItems: 'center',
-    marginTop: 40,
-  },
-  emptyIcon: {
-    fontSize: 40,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
-  },
+const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chip: { borderRadius: 24, minHeight: 44, paddingHorizontal: 10, gap: 4 },
+  circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  field: { flex: 1, paddingHorizontal: 14, borderWidth: 1, borderRadius: 28 },
 });

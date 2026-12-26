@@ -52,7 +52,7 @@ describe('Runners & Discovery Endpoints', () => {
         preferred_time_slot: 'morning',
         running_vibe: [],
         streak_count: 1,
-        last_lat: 28.6200,
+        last_lat: 28.6217,
         last_lng: 77.2100,
         emergency_contact: '',
         push_token: null,
@@ -149,6 +149,7 @@ describe('Runners & Discovery Endpoints', () => {
 
     // Check match scores and distances are computed
     const pacePartner = res.body.runners.find((r: any) => r.id === 'runner-pace-near');
+    expect(pacePartner.last_lat).toBe(28.62);
     expect(pacePartner.match_score).toBe(97);
     expect(pacePartner.distance_km).toBeLessThan(5);
   });
@@ -171,5 +172,19 @@ describe('Runners & Discovery Endpoints', () => {
     const dateIds = dateRes.body.runners.map((r: any) => r.id);
     expect(dateIds).toContain('runner-date-near');
     expect(dateIds).not.toContain('runner-pace-near');
+  });
+
+  it('omits location coordinates from public profiles', async () => {
+    const response = await request(app).get('/api/users/runner-pace-near')
+      .set('Authorization', `Bearer ${userToken}`).expect(200);
+    expect(Object.keys(response.body.runner)).not.toContain('last_lat');
+    expect(Object.keys(response.body.runner)).not.toContain('last_lng');
+  });
+
+  it('hides blocked profiles when requested directly', async () => {
+    await request(app).post('/api/safety/block')
+      .set('Authorization', `Bearer ${userToken}`).send({target:'runner-pace-near'}).expect(200);
+    await request(app).get('/api/users/runner-pace-near')
+      .set('Authorization', `Bearer ${userToken}`).expect(403);
   });
 });

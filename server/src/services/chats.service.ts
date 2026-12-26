@@ -1,3 +1,4 @@
+import {checkContact} from './blocks.service';
 import crypto from 'crypto';
 import { chatMessagesCollection, invitesCollection, usersCollection } from '../db';
 import { sendPushNotification } from './notifications.service';
@@ -84,6 +85,7 @@ export async function sendChatMessage(
     throw error;
   }
 
+  await checkContact(invite.sender_id,invite.receiver_id);
   if (invite.status !== 'accepted' && invite.status !== 'arrived_at_spot') {
     const error = new Error('Chat is only available for accepted invites');
     (error as any).status = 400;

@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -68,17 +69,17 @@ export function SafetyBeaconModal({
 
   const currentLat = lat ?? user?.last_lat ?? 28.6139;
   const currentLng = lng ?? user?.last_lng ?? 77.2090;
-  const emergencyPhone = user?.emergency_contact || '+919876543210';
+  const emergencyPhone = user?.emergency_contact || '';
 
   const mapsLink = `https://maps.google.com/?q=${currentLat},${currentLng}`;
 
-  const dispatchMessage = `🚨 RUNMATE SAFETY BEACON 🚨
-Runner: ${user?.name || 'RunMate User'}
+  const dispatchMessage = `PACE SAFETY BEACON
+Runner: ${user?.name || 'PACE User'}
 Status: Rendezvous Run Active
 Partner: ${partnerName}
 Spot: ${meetingSpot}
 Scheduled: ${targetDate} at ${meetingTime}
-Live GPS: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}
+Last available coordinates: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}
 Map Link: ${mapsLink}
 Emergency Contact: ${emergencyPhone}`;
 
@@ -89,7 +90,7 @@ Emergency Contact: ${emergencyPhone}`;
     try {
       await Linking.openURL(url);
     } catch {
-      // Fallback
+      setTimerError("Could not open the messaging app.");
     }
   }, [emergencyPhone]);
 
@@ -99,7 +100,7 @@ Emergency Contact: ${emergencyPhone}`;
     try {
       await Linking.openURL(url);
     } catch {
-      // Fallback
+      setTimerError("Could not open the messaging app.");
     }
   }, [emergencyPhone]);
 
@@ -261,10 +262,10 @@ Emergency Contact: ${emergencyPhone}`;
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.beaconIconWrapper}>
-                <Text style={styles.beaconIcon}>🚨</Text>
+                <Text style={styles.beaconIcon}></Text>
               </View>
               <View style={styles.headerCopy}>
-                <Text style={styles.kicker}>1-TAP DISPATCH & DEAD-MAN&apos;S SWITCH</Text>
+                <Text style={styles.kicker}>PACE   /   SAFETY</Text>
                 <Text style={styles.title}>Safety Beacon</Text>
               </View>
               <Pressable onPress={onClose} style={styles.closeBtn}>
@@ -273,12 +274,12 @@ Emergency Contact: ${emergencyPhone}`;
             </View>
 
             <Text style={styles.subtitle}>
-              Configure an automated run timer with a 30-minute grace period, or instantly dispatch your GPS coordinates to your emergency contact.
+              Set a check-in timer or open a message with your run details. Check the location and recipient before sending.
             </Text>
 
             {/* Automated Dead-Man's Switch Timer */}
             <View style={styles.timerCard}>
-              <Text style={styles.timerKicker}>⏱️ AUTOMATED SAFETY TIMER</Text>
+              <Text style={styles.timerKicker}>AUTOMATED SAFETY TIMER</Text>
 
               {activeTimer && (activeTimer.status === 'active' || activeTimer.status === 'alerted' || isDispatched) ? (
                 <View style={styles.activeTimerBox}>
@@ -293,10 +294,10 @@ Emergency Contact: ${emergencyPhone}`;
                           : styles.statusSafe,
                       ]}>
                       {isDispatched
-                        ? '🚨 EMERGENCY DISPATCH TRIGGERED'
+                        ? 'SAFETY MESSAGE READY'
                         : isAlerted
-                        ? '⚠️ ARE YOU SAFE? GRACE PERIOD'
-                        : '🛡️ DEAD-MAN SWITCH ARMED'}
+                        ? 'ARE YOU SAFE? GRACE PERIOD'
+                        : 'DEAD-MAN SWITCH ARMED'}
                     </Text>
                     <Text style={styles.countdownText}>
                       {isDispatched
@@ -342,7 +343,7 @@ Emergency Contact: ${emergencyPhone}`;
               ) : (
                 <View>
                   <Text style={styles.timerHelp}>
-                    If your run isn&apos;t completed within duration + 30 min grace period, RunMate pushes &ldquo;Are you safe?&rdquo; and dispatches your GPS if unacknowledged.
+                    After the grace period, PACE prepares a message. Automatic delivery requires a configured server integration.
                   </Text>
 
                   <View style={styles.presetRow}>
@@ -375,7 +376,7 @@ Emergency Contact: ${emergencyPhone}`;
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <Text style={styles.startTimerText}>
-                        ⏱️ Arm Safety Timer ({selectedDuration}m + 30m grace)
+                        Arm Safety Timer ({selectedDuration}m + 30m grace)
                       </Text>
                     )}
                   </Pressable>
@@ -392,19 +393,19 @@ Emergency Contact: ${emergencyPhone}`;
               </Text>
             </ScrollView>
 
-            {/* Dispatch Actions */}
+            {emergencyPhone && /^\+?[0-9 ]{7,18}$/.test(emergencyPhone) ? <Pressable accessibilityRole="button" onPress={()=>Linking.openURL('tel:'+emergencyPhone.replace(/ /g,'')).catch(()=>setTimerError('Could not open dialer.'))} style={styles.dismissBtn}><Text style={styles.dismissText}>Call emergency contact</Text></Pressable>:<Text style={styles.subtitle}>Add an emergency contact in Profile.</Text>}
             <Pressable
               accessibilityRole="button"
               onPress={() => void sendWhatsApp(activeTimer?.dispatch_payload || dispatchMessage)}
               style={({ pressed }) => [styles.actionBtn, styles.waBtn, pressed && styles.pressed]}>
-              <Text style={styles.btnText}>💬 Dispatch via WhatsApp</Text>
+              <Text style={styles.btnText}>Open in WhatsApp</Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
               onPress={() => void sendSMS(activeTimer?.dispatch_payload || dispatchMessage)}
               style={({ pressed }) => [styles.actionBtn, styles.smsBtn, pressed && styles.pressed]}>
-              <Text style={styles.btnText}>📱 Dispatch via SMS</Text>
+              <Text style={styles.btnText}>Open in SMS</Text>
             </Pressable>
 
             <Pressable onPress={onClose} style={styles.dismissBtn}>
@@ -469,21 +470,21 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
   },
   closeBtn: {
     padding: 6,
     borderRadius: Radius.button,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
   },
   closeBtnText: {
     fontSize: 14,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '800',
   },
   subtitle: {
     fontSize: 13,
-    color: '#475569',
+    color: palette.secondary,
     marginTop: 10,
     lineHeight: 18,
   },
@@ -535,7 +536,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   startTimerBtn: {
-    backgroundColor: '#0F172A',
+    backgroundColor: palette.ink,
     borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
@@ -565,11 +566,11 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: 16,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
   },
   timerMeta: {
     fontSize: 12,
-    color: '#475569',
+    color: palette.secondary,
     lineHeight: 16,
   },
   timerActions: {
@@ -598,7 +599,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelTimerText: {
-    color: '#475569',
+    color: palette.secondary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -610,17 +611,17 @@ const styles = StyleSheet.create({
   },
   previewBox: {
     maxHeight: 130,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 12,
     marginVertical: 12,
   },
   previewText: {
     fontFamily: 'monospace',
     fontSize: 11,
-    color: '#334155',
+    color: palette.secondary,
     lineHeight: 16,
   },
   actionBtn: {
@@ -646,7 +647,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   dismissText: {
-    color: '#94A3B8',
+    color: palette.muted,
     fontSize: 14,
     fontWeight: '700',
   },

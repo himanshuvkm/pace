@@ -1,24 +1,27 @@
+import { pace as palette } from '@/constants/pace';
 import type { PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Masthead } from './tab-header';
+
 export const authColors = {
-  accent: '#6D5CE7',
-  background: '#F8F9FC',
+  accent: palette.blue,
+  background: palette.paper,
   surface: '#FFFFFF',
-  text: '#18181B',
-  muted: '#71717A',
-  border: '#E4E4E7',
+  text: palette.ink,
+  muted: palette.muted,
+  border: palette.line,
   danger: '#B42318',
 };
 
-export function AuthShell({ children, eyebrow = 'PACE' }: PropsWithChildren<{ eyebrow?: string }>) {
+export function AuthShell({ children }: PropsWithChildren) {
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>
-            <Text style={styles.eyebrow}>{eyebrow}</Text>
+            <Masthead />
             {children}
           </View>
         </ScrollView>
@@ -29,7 +32,6 @@ export function AuthShell({ children, eyebrow = 'PACE' }: PropsWithChildren<{ ey
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: authColors.background },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   content: { width: '100%', maxWidth: 460, alignSelf: 'center' },
-  eyebrow: { color: authColors.accent, fontSize: 13, fontWeight: '800', letterSpacing: 3, marginBottom: 28 },
 });

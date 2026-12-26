@@ -9,6 +9,7 @@ export interface RendezvousContract {
   meeting_lat: number;
   meeting_lng: number;
   planned_distance_km: number;
+  message?: string;
   post_run_plan: string | null;
   route_id: string | null;
   status: 'pending' | 'accepted' | 'arrived_at_spot' | 'declined' | 'completed';

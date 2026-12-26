@@ -209,6 +209,8 @@ export interface OnboardingInput {
   pace_min_per_km: number;
   preferred_distance_km: number;
   preferred_time_slot: 'morning' | 'evening' | 'flexible';
+  age?: number;
+  gender?: string;
   running_vibe: string[];
 }
 
@@ -221,6 +223,8 @@ export async function updateOnboarding(userId: string, params: OnboardingInput):
         pace_min_per_km: params.pace_min_per_km,
         preferred_distance_km: params.preferred_distance_km,
         preferred_time_slot: params.preferred_time_slot,
+        ...(params.age && {age: params.age}),
+        ...(params.gender && {gender: params.gender}),
         running_vibe: params.running_vibe,
         onboarding_completed: true,
         updated_at: new Date(),

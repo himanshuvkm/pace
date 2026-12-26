@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import * as Location from 'expo-location';
 import { useAuth } from '@/context/auth-context';
 import { apiClient } from '@/api/client';
@@ -16,10 +16,10 @@ const DEFAULT_COORDS: UserCoordinates = {
 export function useUserLocation() {
   const { user } = useAuth();
   const [coords, setCoords] = useState<UserCoordinates>(() => ({
-    lat: user?.last_lat || DEFAULT_COORDS.lat,
-    lng: user?.last_lng || DEFAULT_COORDS.lng,
+    lat: user?.last_lat ?? DEFAULT_COORDS.lat,
+    lng: user?.last_lng ?? DEFAULT_COORDS.lng,
   }));
-  const [addressName, setAddressName] = useState<string>('New Delhi, India');
+  const [addressName, setAddressName] = useState(() => user?.last_lat != null && user?.last_lng != null ? 'Saved location' : 'New Delhi, India');
   const [isGpsActive, setIsGpsActive] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -57,131 +57,97 @@ export function useUserLocation() {
     }
   }, []);
 
-  // Request GPS and get current location
-  const refreshLocation = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  // A newer selection wins even if an earlier GPS lookup finishes later.
+  const request = useRef<AbortController | null>(null);
+  const beginRequest = useCallback(() => {
+    request.current?.abort();
+    request.current = new AbortController();
+    return request.current.signal;
+  }, []);
+  const locate = useCallback(async () => {
+    const signal = beginRequest();
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
+      if (signal.aborted) return;
       if (status !== 'granted') {
-        setErrorMsg('GPS permission not granted; using current coordinates.');
+        setErrorMsg('Allow location access in settings or choose a point on the map.');
         setIsGpsActive(false);
-        const resolved = await resolveAddress(coords.lat, coords.lng);
-        setAddressName(resolved);
-        setLoading(false);
         return;
       }
-
-      const position = await Location.getCurrentPositionAsync({
+      const { coords: position } = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-
-      const newLat = position.coords.latitude;
-      const newLng = position.coords.longitude;
-      setCoords({ lat: newLat, lng: newLng });
+      if (signal.aborted) return;
+      const { latitude: lat, longitude: lng } = position;
+      setCoords({ lat, lng });
       setIsGpsActive(true);
-
-      const resolved = await resolveAddress(newLat, newLng);
-      setAddressName(resolved);
-
-      void syncLocationToBackend(newLat, newLng);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Could not acquire GPS position.');
+      void syncLocationToBackend(lat, lng);
+      const address = await resolveAddress(lat, lng);
+      if (!signal.aborted) setAddressName(address);
+      return { lat, lng };
+    } catch {
+      if (signal.aborted) return;
+      setErrorMsg('Couldn’t locate you. Check location services and try again.');
       setIsGpsActive(false);
-      const resolved = await resolveAddress(coords.lat, coords.lng);
-      setAddressName(resolved);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, [coords.lat, coords.lng, resolveAddress, syncLocationToBackend]);
+  }, [beginRequest, resolveAddress, syncLocationToBackend]);
 
-  // Set manual location (pin drag or landmark selection)
+  const refreshLocation = useCallback(() => {
+    setLoading(true);
+    setErrorMsg(null);
+    return locate();
+  }, [locate]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void locate(), 0);
+    return () => {
+      clearTimeout(timer);
+      request.current?.abort();
+    };
+  }, [locate]);
+
   const setManualLocation = useCallback(
     async (lat: number, lng: number, customName?: string) => {
+      const signal = beginRequest();
+      setLoading(false);
+      setErrorMsg(null);
       setCoords({ lat, lng });
       setIsGpsActive(false);
-      if (customName) {
-        setAddressName(customName);
-      } else {
-        const resolved = await resolveAddress(lat, lng);
-        setAddressName(resolved);
-      }
       void syncLocationToBackend(lat, lng);
+      const address = customName || await resolveAddress(lat, lng);
+      if (!signal.aborted) setAddressName(address);
     },
-    [resolveAddress, syncLocationToBackend]
+    [beginRequest, resolveAddress, syncLocationToBackend]
   );
 
   // Search by query string (geocoding)
   const searchLocation = useCallback(
     async (queryText: string): Promise<boolean> => {
       if (!queryText.trim()) return false;
+      const signal = beginRequest();
       setLoading(true);
       setErrorMsg(null);
       try {
         const results = await Location.geocodeAsync(queryText);
+        if (signal.aborted) return false;
         if (results && results.length > 0) {
           const { latitude, longitude } = results[0];
           await setManualLocation(latitude, longitude, queryText);
-          setLoading(false);
           return true;
         } else {
           setErrorMsg(`Location "${queryText}" not found.`);
         }
       } catch {
-        setErrorMsg(`Failed to geocode "${queryText}".`);
+        if (!signal.aborted) setErrorMsg("Couldn’t find that area. Try another name.");
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
       return false;
     },
-    [setManualLocation]
+    [beginRequest, setManualLocation]
   );
-
-  useEffect(() => {
-    let active = true;
-    async function initLocation() {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (!active) return;
-        if (status !== 'granted') {
-          setErrorMsg('GPS permission not granted; using current coordinates.');
-          setIsGpsActive(false);
-          const resolved = await resolveAddress(coords.lat, coords.lng);
-          if (active) setAddressName(resolved);
-          return;
-        }
-
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        if (!active) return;
-
-        const newLat = position.coords.latitude;
-        const newLng = position.coords.longitude;
-        setCoords({ lat: newLat, lng: newLng });
-        setIsGpsActive(true);
-
-        const resolved = await resolveAddress(newLat, newLng);
-        if (active) {
-          setAddressName(resolved);
-          void syncLocationToBackend(newLat, newLng);
-        }
-      } catch (err: any) {
-        if (!active) return;
-        setErrorMsg(err?.message || 'Could not acquire GPS position.');
-        setIsGpsActive(false);
-        const resolved = await resolveAddress(coords.lat, coords.lng);
-        if (active) setAddressName(resolved);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    void initLocation();
-    return () => {
-      active = false;
-    };
-  }, [coords.lat, coords.lng, resolveAddress, syncLocationToBackend]);
 
   return {
     coords,

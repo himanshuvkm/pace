@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -144,9 +145,9 @@ export function StravaConnectCard() {
           <Text style={styles.brandBadgeText}>STRAVA</Text>
         </View>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>Strava Activity Telemetry</Text>
+          <Text style={styles.title}>Activity sync</Text>
           <Text style={styles.subtitle}>
-            Verify your last 10 runs to unlock the Verified Athlete badge and calibrated pace metrics.
+            Verify your last 10 runs to update your pace and earn a badge.
           </Text>
         </View>
       </View>
@@ -211,7 +212,7 @@ export function StravaConnectCard() {
               <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
               <Text style={styles.connectBtnText}>
-                {clientId ? '🟠 Connect with Strava' : '🟠 Sync Strava Telemetry'}
+                {clientId ? 'Connect with Strava' : 'Sync activities'}
               </Text>
             )}
           </Pressable>
@@ -229,8 +230,8 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#FED7AA',
-    backgroundColor: '#FFF7ED',
+    borderColor: palette.line,
+    backgroundColor: '#FFFFFF',
     padding: 18,
   },
   headerRow: {
@@ -256,11 +257,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#9A3412',
+    color: palette.ink,
   },
   subtitle: {
     fontSize: 12,
-    color: '#7C2D12',
+    color: palette.secondary,
     marginTop: 3,
     lineHeight: 16,
   },
@@ -269,7 +270,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: palette.line,
     padding: 12,
   },
   verifiedBanner: {
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   syncedCount: {
-    color: '#64748B',
+    color: palette.muted,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -296,20 +297,20 @@ const styles = StyleSheet.create({
   },
   metricCell: {
     width: '48%',
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
   },
   metricLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#9A3412',
+    color: palette.ink,
     letterSpacing: 0.8,
   },
   metricValue: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 2,
   },
   actionsRow: {
@@ -332,13 +333,13 @@ const styles = StyleSheet.create({
   },
   disconnectBtn: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderRadius: Radius.button,
     paddingVertical: 9,
     alignItems: 'center',
   },
   disconnectBtnText: {
-    color: '#64748B',
+    color: palette.muted,
     fontSize: 12,
     fontWeight: '700',
   },

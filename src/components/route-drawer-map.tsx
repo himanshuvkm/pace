@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -5,6 +6,7 @@ import { RouteWaypoint } from '@/types/route';
 import { useRunMode } from '@/context/mode-context';
 
 export interface RouteDrawerMapProps {
+  expanded?:boolean;
   centerLat: number;
   centerLng: number;
   waypoints: RouteWaypoint[];
@@ -12,7 +14,7 @@ export interface RouteDrawerMapProps {
 }
 
 export function RouteDrawerMap({
-  centerLat,
+  expanded,centerLat,
   centerLng,
   waypoints,
   onAddWaypoint,
@@ -20,7 +22,7 @@ export function RouteDrawerMap({
   const { theme } = useRunMode();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container,expanded&&{flex:1}]}>
       <MapView
         style={styles.map}
         initialRegion={{
@@ -74,7 +76,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     position: 'relative',
   },
   map: {

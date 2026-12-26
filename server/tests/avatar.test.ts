@@ -66,6 +66,18 @@ describe('Profile Avatar Upload & Thumbnail Generation', () => {
     expect(fetchThumb.headers['content-type']).toMatch(/image\/jpeg/);
   });
 
+  it('accepts a valid camera upload above the default JSON limit only on the avatar route', async () => {
+    const photo = await sharp({
+      create: { width: 720, height: 720, channels: 3, background: '#A6331B' },
+    }).png({ compressionLevel: 0 }).toBuffer();
+    const payload = { image_base64: photo.toString('base64') };
+    expect(payload.image_base64.length).toBeGreaterThan(1024 * 1024);
+    await request(app).patch('/api/users/profile')
+      .set('Authorization', `Bearer ${userToken}`).send(payload).expect(413);
+    await request(app).post('/api/users/avatar')
+      .set('Authorization', `Bearer ${userToken}`).send(payload).expect(200);
+  });
+
   it('supports base64 image upload and deletion', async () => {
     const jpegBuffer = await sharp({
       create: {

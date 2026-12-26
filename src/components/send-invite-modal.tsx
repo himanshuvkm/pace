@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -19,14 +20,21 @@ import { MeetingSpotPickerModal, MeetingSpot, PRESET_SPOTS } from './meeting-spo
 
 interface SendInviteModalProps {
   visible: boolean;
-  runner: Runner | null;
+  runner: Pick<Runner,"name"|"id"> | null;
   initialMeetingSpot?: string;
+  previous?: {meeting_lat:number;meeting_lng:number;run_mode:'pace_partner'|'running_date'};
   initialDistanceKm?: number;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-const PRESET_DATES = ['Tomorrow Morning', 'This Saturday', 'This Sunday', 'Next Monday'];
+function nextDates(){
+ return Array.from({length:14},(_,offset)=>{
+ const day=new Date();
+ day.setDate(day.getDate()+offset+1);
+ return day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+ });
+}
 const PRESET_TIMES = ['06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM', '06:00 PM'];
 
 const PRESET_POST_RUN = [
@@ -39,18 +47,24 @@ const PRESET_POST_RUN = [
 export function SendInviteModal({
   visible,
   runner,
-  initialMeetingSpot,
+  initialMeetingSpot,previous,
   initialDistanceKm,
   onClose,
   onSuccess,
 }: SendInviteModalProps) {
-  const { mode, theme } = useRunMode();
+  const { mode:currentMode, theme, route } = useRunMode();
+  const planned=previous?null:route;
+  const mode=previous?.run_mode??currentMode;
   const insets = useSafeAreaInsets();
 
-  const [targetDate, setTargetDate] = useState('Tomorrow Morning');
+  const [dates]=useState(nextDates);
+  const [targetDate,setTargetDate]=useState(dates[0]);
+  const [message,setMessage]=useState('');
   const [targetTime, setTargetTime] = useState('06:30 AM');
-  const [meetingSpot, setMeetingSpot] = useState(initialMeetingSpot || 'Gate 2, Nehru Park');
+  const [meetingSpot, setMeetingSpot] = useState(planned?.location_name || initialMeetingSpot || 'Gate 2, Nehru Park');
   const [meetingCoords, setMeetingCoords] = useState<{ lat: number; lng: number }>(() => {
+    if(previous)return {lat:previous.meeting_lat,lng:previous.meeting_lng};
+    if(planned?.waypoints[0])return planned.waypoints[0];
     const found = PRESET_SPOTS.find((s) => s.name === (initialMeetingSpot || 'Gate 2, Nehru Park'));
     return found ? { lat: found.lat, lng: found.lng } : { lat: 28.598, lng: 77.198 };
   });
@@ -58,7 +72,7 @@ export function SendInviteModal({
   const [distanceKm, setDistanceKm] = useState(initialDistanceKm || 5.0);
   const [postRunPlan, setPostRunPlan] = useState('Artisan espresso at Blue Tokai');
   const [routes, setRoutes] = useState<RunningRoute[]>([]);
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(planned?.id??null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,6 +126,7 @@ export function SendInviteModal({
       await apiClient('/api/invites', {
         method: 'POST',
         body: JSON.stringify({
+          message:message.trim()||undefined,
           receiver_id: runner.id,
           run_mode: mode,
           target_date: targetDate,
@@ -128,7 +143,7 @@ export function SendInviteModal({
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Could not send rendezvous proposal');
+      setError(err.message || 'Could not send run proposal');
     } finally {
       setLoading(false);
     }
@@ -136,16 +151,16 @@ export function SendInviteModal({
 
   return (
     <>
-      <Modal visible={visible} animationType="slide" transparent>
+      <Modal visible={visible} onRequestClose={onClose} animationType="slide" transparent>
         <View style={[styles.overlay, { paddingTop: insets.top }]}>
           <View style={styles.sheet}>
             {/* Header */}
             <View style={styles.header}>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={[styles.kicker, { color: theme.primary }]}>
-                  {mode === 'pace_partner' ? '⚡ ATHLETIC PROPOSAL' : '❤️ RUNNING DATE INVITATION'}
+                  {mode === 'pace_partner' ? 'RUN PARTNER' : 'RUN DATE'}
                 </Text>
-                <Text style={styles.title}>Rendezvous with {runner.name}</Text>
+                <Text style={styles.title}>Invite {runner.name}</Text>
               </View>
               <Pressable onPress={onClose} style={styles.closeBtn}>
                 <Text style={styles.closeBtnText}>✕</Text>
@@ -156,9 +171,9 @@ export function SendInviteModal({
 
             <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
               {/* 1. Target Date */}
-              <Text style={styles.label}>1. TARGET DATE</Text>
-              <View style={styles.pillRow}>
-                {PRESET_DATES.map((date) => (
+              <Text style={styles.label}>Day</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
+                {dates.map((date) => (
                   <Pressable
                     key={date}
                     onPress={() => setTargetDate(date)}
@@ -171,10 +186,10 @@ export function SendInviteModal({
                     </Text>
                   </Pressable>
                 ))}
-              </View>
+              </ScrollView>
 
               {/* 2. Target Time */}
-              <Text style={styles.label}>2. TARGET TIME</Text>
+              <Text style={styles.label}>Start time</Text>
               <View style={styles.pillRow}>
                 {PRESET_TIMES.map((time) => (
                   <Pressable
@@ -193,12 +208,12 @@ export function SendInviteModal({
 
               {/* 3. Meeting Spot */}
               <View style={styles.spotHeaderRow}>
-                <Text style={styles.label}>3. RENDEZVOUS MEETING SPOT</Text>
+                <Text style={styles.label}>Meet at</Text>
                 <Pressable
                   onPress={() => setShowMapPicker(true)}
                   style={[styles.mapPickerTrigger, { borderColor: theme.primary }]}>
                   <Text style={[styles.mapPickerTriggerText, { color: theme.primary }]}>
-                    🗺️ Pick on Map
+                    Choose on map
                   </Text>
                 </Pressable>
               </View>
@@ -206,7 +221,7 @@ export function SendInviteModal({
               {/* Active spot card */}
               <View style={[styles.activeSpotCard, { borderColor: theme.light }]}>
                 <View style={styles.activeSpotLeft}>
-                  <Text style={styles.activeSpotIcon}>📍</Text>
+                  <Text style={styles.activeSpotIcon}></Text>
                   <View style={styles.activeSpotDetails}>
                     <Text style={styles.activeSpotName}>{meetingSpot}</Text>
                     <Text style={styles.activeSpotCoords}>
@@ -245,12 +260,12 @@ export function SendInviteModal({
               />
 
               {/* 4. Planned Distance */}
-              <Text style={styles.label}>4. PLANNED DISTANCE (KM)</Text>
+              <Text style={styles.label}>Distance (km)</Text>
               <View style={styles.pillRow}>
                 {[3.0, 5.0, 7.5, 10.0, 15.0].map((dist) => (
                   <Pressable
                     key={dist}
-                    onPress={() => setDistanceKm(dist)}
+                    onPress={() => {setDistanceKm(dist);setSelectedRouteId(null)}}
                     style={[
                       styles.optionPill,
                       distanceKm === dist && { backgroundColor: theme.primary, borderColor: theme.primary },
@@ -263,7 +278,7 @@ export function SendInviteModal({
               </View>
 
               {/* 5. Post-Run Plan */}
-              <Text style={styles.label}>5. POST-RUN CONNECTION PLAN</Text>
+              <Text style={styles.label}>After the run</Text>
               <View style={styles.pillRow}>
                 {PRESET_POST_RUN.map((plan) => (
                   <Pressable
@@ -274,7 +289,7 @@ export function SendInviteModal({
                       postRunPlan === plan && { backgroundColor: theme.primary, borderColor: theme.primary },
                     ]}>
                     <Text style={[styles.optionPillText, postRunPlan === plan && styles.selectedPillText]}>
-                      ☕ {plan}
+                      {plan}
                     </Text>
                   </Pressable>
                 ))}
@@ -290,7 +305,7 @@ export function SendInviteModal({
               {/* 6. Attach Curated / Custom Route (Optional) */}
               {routes.length > 0 ? (
                 <>
-                  <Text style={styles.label}>6. ATTACH ROUTE (OPTIONAL)</Text>
+                  <Text style={styles.label}>Route (optional)</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.routeScroll}>
                     <Pressable
                       onPress={() => handleSelectRoute(null)}
@@ -313,7 +328,7 @@ export function SendInviteModal({
                             active && { backgroundColor: theme.primary, borderColor: theme.primary },
                           ]}>
                           <Text style={[styles.optionPillText, active && styles.selectedPillText]}>
-                            🗺️ {route.title} ({route.distance_km} km)
+                            {route.title} ({route.distance_km} km)
                           </Text>
                         </Pressable>
                       );
@@ -321,6 +336,10 @@ export function SendInviteModal({
                   </ScrollView>
                 </>
               ) : null}
+              <Text style={styles.label}>Personal message (optional)</Text>
+              <TextInput value={message} onChangeText={setMessage} maxLength={240} style={styles.customInput} placeholder="Want to take the shaded loop?" />
+              <Text style={styles.label}>{targetDate} · {targetTime} · {distanceKm} km</Text>
+              <Text style={styles.label}>{meetingSpot}</Text>
             </ScrollView>
 
             {/* Action CTA */}
@@ -336,7 +355,7 @@ export function SendInviteModal({
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.submitBtnText}>Dispatch 5-Point Proposal</Text>
+                <Text style={styles.submitBtnText}>Send invite   ↗</Text>
               )}
             </Pressable>
           </View>
@@ -386,17 +405,17 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
   },
   title: {
-    fontSize: 20,
+    fontSize: 26, letterSpacing: -0.8,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 2,
   },
   closeBtn: {
-    padding: 4,
+    backgroundColor: palette.paper, borderRadius: 24, padding: 12,
   },
   closeBtnText: {
     fontSize: 18,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '700',
   },
   errorText: {
@@ -408,12 +427,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   scroll: {
+    flexShrink: 1,
     maxHeight: 460,
   },
   label: {
-    fontSize: 11,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#475569',
+    color: palette.secondary,
     letterSpacing: 0.8,
     marginTop: 14,
     marginBottom: 8,
@@ -439,7 +459,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1.5,
     borderRadius: 14,
     padding: 12,
@@ -461,11 +481,11 @@ const styles = StyleSheet.create({
   activeSpotName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: palette.ink,
   },
   activeSpotCoords: {
     fontSize: 11,
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 2,
     fontFamily: 'monospace',
   },
@@ -487,15 +507,15 @@ const styles = StyleSheet.create({
   },
   optionPill: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 12,
     borderRadius: Radius.button,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
   },
   optionPillText: {
     fontSize: 13,
-    color: '#334155',
+    color: palette.secondary,
     fontWeight: '600',
   },
   selectedPillText: {
@@ -503,14 +523,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   customInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#0F172A',
+    color: palette.ink,
     marginBottom: 6,
   },
   routeScroll: {

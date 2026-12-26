@@ -1,3 +1,4 @@
+import {passwordRouter} from './password.routes';
 import { Router, type Request, type Response } from 'express';
 
 import {
@@ -19,6 +20,7 @@ import {
 } from '../schemas/api.schemas';
 
 export const authRouter = Router();
+authRouter.use(passwordRouter);
 
 authRouter.post('/register', validateBody(registerSchema), async (req: Request, res: Response) => {
   const { name, email, password } = req.body;

@@ -1,6 +1,7 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
+  ActivityIndicator, Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,20 +21,23 @@ import { ElevationProfileChart } from '@/components/elevation-profile-chart';
 import { computeRouteDistanceKm, synthesizeElevationProfile } from '@/utils/gpx';
 
 const SURFACE_PRESETS: { label: string; surfaceType: string; breakdown: SurfaceBreakdown }[] = [
-  { label: '🛣️ Paved Road', surfaceType: 'Paved road', breakdown: { road_pct: 90, trail_pct: 10, track_pct: 0 } },
-  { label: '🌲 Trail & Gravel', surfaceType: 'Natural trail & gravel', breakdown: { road_pct: 15, trail_pct: 85, track_pct: 0 } },
-  { label: '🏟️ Track & Park', surfaceType: 'Paved path / Synthetic track', breakdown: { road_pct: 55, trail_pct: 15, track_pct: 30 } },
-  { label: '🔀 Mixed Loop', surfaceType: 'Mixed road & trail', breakdown: { road_pct: 50, trail_pct: 50, track_pct: 0 } },
+  { label: 'Paved Road', surfaceType: 'Paved road', breakdown: { road_pct: 90, trail_pct: 10, track_pct: 0 } },
+  { label: 'Trail & Gravel', surfaceType: 'Natural trail & gravel', breakdown: { road_pct: 15, trail_pct: 85, track_pct: 0 } },
+  { label: 'Track & Park', surfaceType: 'Paved path / Synthetic track', breakdown: { road_pct: 55, trail_pct: 15, track_pct: 30 } },
+  { label: 'Mixed Loop', surfaceType: 'Mixed road & trail', breakdown: { road_pct: 50, trail_pct: 50, track_pct: 0 } },
 ];
 
 export default function CreateRouteScreen() {
+  const [expanded,setExpanded]=useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useRunMode();
-  const { coords, addressName } = useUserLocation();
+  const { coords, addressName, loading, isGpsActive, refreshLocation, errorMsg } = useUserLocation();
 
   const [title, setTitle] = useState('');
-  const [locationName, setLocationName] = useState(addressName || 'Nehru Park, New Delhi');
+  const [customLocation, setLocationName] = useState<string>();
+  const locationName = customLocation ?? (isGpsActive ? addressName : '');
+  const [mapVersion, setMapVersion] = useState(0);
   const [description, setDescription] = useState('');
   const [surfaceIndex, setSurfaceIndex] = useState(0);
   const [waypoints, setWaypoints] = useState<RouteWaypoint[]>([]);
@@ -114,8 +118,8 @@ export default function CreateRouteScreen() {
       {/* Top Bar */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.kicker, { color: theme.primary }]}>INTERACTIVE ROUTE STUDIO</Text>
-          <Text style={styles.title}>Draw Running Route</Text>
+          <Text style={[styles.kicker, { color: theme.primary }]}>PACE   /   ROUTES</Text>
+          <Text style={styles.title}>New route</Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.closeBtn}>
           <Text style={styles.closeBtnText}>✕</Text>
@@ -125,19 +129,52 @@ export default function CreateRouteScreen() {
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}>
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        {/* Interactive Map Drawer */}
+        <Modal visible={expanded} onRequestClose={()=>setExpanded(false)}>
+          <View style={{flex:1,paddingTop:insets.top,paddingBottom:insets.bottom}}>
+            <RouteDrawerMap expanded centerLat={waypoints.at(-1)?.lat??coords.lat} centerLng={waypoints.at(-1)?.lng??coords.lng} waypoints={waypoints} onAddWaypoint={handleAddWaypoint}/>
+            <View style={[styles.mapControlsRow,{padding:12}]}>
+              <Text style={styles.smallBtnText}>{distanceKm.toFixed(2)} km</Text>
+              <Pressable style={styles.smallBtn} onPress={handleUndo}><Text>Undo</Text></Pressable>
+              <Pressable style={styles.smallBtn} onPress={handleClear}><Text>Clear</Text></Pressable>
+              <Pressable style={styles.smallBtn} onPress={()=>setExpanded(false)}><Text>Done</Text></Pressable>
+            </View>
+          </View>
+        </Modal>
+        <Pressable onPress={()=>setExpanded(true)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.primary,fontFamily:'Outfit_600SemiBold'}}>Open full-screen map ↗</Text></Pressable>
         <RouteDrawerMap
+          key={mapVersion}
           centerLat={coords.lat}
           centerLng={coords.lng}
           waypoints={waypoints}
           onAddWaypoint={handleAddWaypoint}
         />
 
+        {waypoints.length === 0 && (
+          <View>
+            <Pressable
+              accessibilityRole="button"
+              disabled={loading}
+              onPress={async () => {
+                const start = isGpsActive ? coords : await refreshLocation();
+                if (start) {
+                  handleAddWaypoint(start.lat, start.lng);
+                  setMapVersion((version) => version + 1);
+                }
+              }}
+              style={[styles.startButton, { backgroundColor: theme.light }]}>
+              <Text style={[styles.smallBtnText, { color: theme.primary }]}>
+                {loading ? 'Locating…' : 'Start at my current location'}
+              </Text>
+            </Pressable>
+            {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
+          </View>
+        )}
+
         {/* Map Controls & Live Distance Pill */}
         <View style={styles.mapControlsRow}>
           <View style={[styles.liveDistBadge, { backgroundColor: theme.light, borderColor: theme.primary }]}>
             <Text style={[styles.liveDistText, { color: theme.primary }]}>
-              📏 {distanceKm.toFixed(2)} km • {waypoints.length} pts
+              {distanceKm.toFixed(2)} km • {waypoints.length} pts
             </Text>
           </View>
           <View style={styles.mapActionBtns}>
@@ -153,13 +190,13 @@ export default function CreateRouteScreen() {
               onPress={handleClear}
               disabled={waypoints.length === 0}
               style={[styles.smallBtn, waypoints.length === 0 && styles.disabled]}>
-              <Text style={styles.smallBtnText}>🗑 Clear</Text>
+              <Text style={styles.smallBtnText}>Clear</Text>
             </Pressable>
           </View>
         </View>
 
         {/* Live Elevation & Surface Telemetry Preview */}
-        <ElevationProfileChart
+        <ElevationProfileChart illustrative
           profile={telemetry.profile}
           elevationGainM={telemetry.gainM}
           surfaceBreakdown={selectedSurface.breakdown}
@@ -230,7 +267,7 @@ export default function CreateRouteScreen() {
           {saving ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.saveBtnText}>✓ Publish Route to Catalog</Text>
+            <Text style={styles.saveBtnText}>Publish route</Text>
           )}
         </Pressable>
       </ScrollView>
@@ -241,7 +278,7 @@ export default function CreateRouteScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
   },
   header: {
     flexDirection: 'row',
@@ -251,7 +288,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: palette.line,
   },
   kicker: {
     fontSize: 10,
@@ -259,17 +296,17 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
   title: {
-    fontSize: 22,
+    fontSize: 28, letterSpacing: -1,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 2,
   },
   closeBtn: {
-    padding: 8,
+    backgroundColor: palette.paper, borderRadius: 24, padding: 12,
   },
   closeBtnText: {
     fontSize: 20,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '700',
   },
   scrollContent: {
@@ -304,6 +341,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  startButton: {
+    minHeight: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   smallBtn: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -315,32 +358,32 @@ const styles = StyleSheet.create({
   smallBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: palette.secondary,
   },
   formCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 16,
   },
   label: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: palette.muted,
     letterSpacing: 0.8,
     marginTop: 12,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#0F172A',
+    color: palette.ink,
   },
   textArea: {
     minHeight: 72,
@@ -352,9 +395,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   surfacePill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: Radius.button,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -362,7 +405,7 @@ const styles = StyleSheet.create({
   surfacePillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: palette.secondary,
   },
   surfacePillTextActive: {
     color: '#FFFFFF',

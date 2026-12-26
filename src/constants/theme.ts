@@ -62,9 +62,9 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
-  button: 8,
-  control: 10,
-  chip: 6,
+  button: 16,
+  control: 24,
+  chip: 12,
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;

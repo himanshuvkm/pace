@@ -4,6 +4,7 @@ import { initDb, closeDb } from '../src/db';
 
 describe('1-on-1 Rendezvous Chat Endpoints', () => {
   let app: any;
+  let receiverId: string;
   let senderToken: string;
   let receiverToken: string;
   let thirdPartyToken: string;
@@ -24,6 +25,7 @@ describe('1-on-1 Rendezvous Chat Endpoints', () => {
     const r = await request(app)
       .post('/api/auth/register')
       .send({ name: 'Chat Receiver', email: 'creceiver@test.com', password: 'password123' });
+    receiverId=r.body.user.id;
     receiverToken = r.body.token;
 
     const t = await request(app)
@@ -114,5 +116,14 @@ describe('1-on-1 Rendezvous Chat Endpoints', () => {
     expect(listRes.body.messages.length).toBe(2);
     expect(listRes.body.messages[0].content).toBe("I'll be at Gate 2 wearing navy blue shorts.");
     expect(listRes.body.messages[1].content).toBe('Perfect! See you there at 07:00 AM.');
+  });
+
+  it('blocks new messages in both directions and hides the plan',async()=>{
+    await request(app).post('/api/safety/block').set('Authorization','Bearer '+senderToken).send({target:receiverId,report:'Unwanted contact'}).expect(200);
+    for(const token of [senderToken,receiverToken]){
+      await request(app).post('/api/chats/'+acceptedInviteId).set('Authorization','Bearer '+token).send({content:'Hello'}).expect(403);
+      const list=await request(app).get('/api/invites').set('Authorization','Bearer '+token).expect(200);
+      expect(list.body.invites).toHaveLength(0);
+    }
   });
 });

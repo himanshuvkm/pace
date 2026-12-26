@@ -1,5 +1,6 @@
+import { pace as palette } from '@/constants/pace';
 import { Stack } from 'expo-router';
 
 export default function AuthLayout() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F8F9FC' } }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }} />;
 }

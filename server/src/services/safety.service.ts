@@ -151,7 +151,7 @@ async function evaluateTimerTransition(doc: SafetyTimerDoc, now: Date): Promise<
     if (updated) {
       void sendPushNotification(updated.user_id, {
         title: 'Are you safe? 🚨',
-        body: `Your ${updated.duration_minutes}m run timer ended. Tap "I'm Safe" within ${updated.grace_minutes} min or your emergency contact will be alerted.`,
+        body: `Your ${updated.duration_minutes}m run timer ended. Tap "I'm Safe" within ${updated.grace_minutes} min to cancel the safety alert.`,
         data: { type: 'safety_check', timerId: updated.id, inviteId: updated.invite_id },
       });
       doc = updated;
@@ -180,7 +180,7 @@ async function evaluateTimerTransition(doc: SafetyTimerDoc, now: Date): Promise<
 
     if (dispatched) {
       void sendPushNotification(dispatched.user_id, {
-        title: 'Emergency Safety Beacon Dispatched 🚨',
+        title: 'Safety message ready',
         body: 'No safety check-in received before grace period expired. Emergency GPS payload is ready.',
         data: { type: 'safety_dispatched', timerId: dispatched.id, inviteId: dispatched.invite_id },
       });

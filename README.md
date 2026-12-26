@@ -19,6 +19,10 @@ cd server
 npm run dev
 ```
 
+Check that the API and MongoDB are ready with `curl --fail http://localhost:4000/ready`. Starting Expo alone does not start the API.
+
+For a local run without file watching, `npm start` in `server/` rebuilds the TypeScript server before starting it. For a deployment with production-only dependencies, run `npm run build` in the build stage with development dependencies installed, then run `node dist/index.js` in the runtime stage.
+
 Start Expo from the repository root in a second terminal:
 
 ```sh

@@ -122,6 +122,7 @@ export async function getPublicRunnerProfile(id: string) {
         avatar_thumbnail_url: 1,
         bio: 1,
         gender: 1,
+        age: 1,
         mode_preference: 1,
         pace_min_per_km: 1,
         preferred_distance_km: 1,
@@ -133,8 +134,6 @@ export async function getPublicRunnerProfile(id: string) {
         endorsement_counts: 1,
         strava_verified: 1,
         strava_stats: 1,
-        last_lat: 1,
-        last_lng: 1,
       },
     }
   );

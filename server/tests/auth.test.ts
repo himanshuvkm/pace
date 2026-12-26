@@ -146,4 +146,27 @@ describe('Auth Endpoints', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
   });
+
+ it('accepts a delivered recovery code only once',async()=>{
+  const email='recovery@example.com';
+  await request(app).post('/api/auth/register').send({email,password:'first-password',name:'Recovery Test'}).expect(201);
+  const originalFetch=global.fetch;
+  const oldUrl=process.env.PASSWORD_RESET_WEBHOOK_URL;
+  let deliver!:(value:string)=>void;
+  const delivered=new Promise<string>(resolve=>{deliver=resolve});
+  process.env.PASSWORD_RESET_WEBHOOK_URL='https://example.invalid/reset';
+  global.fetch=async(_,options)=>{deliver(JSON.parse(String(options?.body)).code);return new Response('ok')};
+  try{
+    await request(app).post('/api/auth/forgot').send({email}).expect(202);
+    const code=await delivered;
+    const password='second-password';
+    await request(app).post('/api/auth/reset').send({email,password,code}).expect(200);
+    await request(app).post('/api/auth/reset').send({email,password,code}).expect(400);
+    await request(app).post('/api/auth/login').send({email,password}).expect(200);
+  }finally{
+    global.fetch=originalFetch;
+    if(oldUrl)process.env.PASSWORD_RESET_WEBHOOK_URL=oldUrl;
+    else delete process.env.PASSWORD_RESET_WEBHOOK_URL;
+  }
+ });
 });

@@ -1,3 +1,4 @@
+import {excludedPartners} from './blocks.service';
 import { usersCollection } from '../db';
 
 export interface NearbyRunnersOptions {
@@ -14,6 +15,8 @@ export interface RunnerWithMatch {
   avatar_url: string | null;
   avatar_thumbnail_url?: string | null;
   bio: string;
+  age?: number;
+  endorsement_counts?: Record<string, number>;
   gender: string;
   mode_preference: 'pace_partner' | 'running_date' | 'both';
   pace_min_per_km: number;
@@ -82,6 +85,7 @@ export async function getNearbyRunners(
   const radius = options.radiusKm ?? 10;
   const mode = options.mode ?? 'both';
 
+  const excluded=await excludedPartners(userId);
   const runners = await usersCollection()
     .find(
       { id: { $ne: userId }, onboarding_completed: true },
@@ -94,6 +98,8 @@ export async function getNearbyRunners(
           avatar_thumbnail_url: 1,
           bio: 1,
           gender: 1,
+          age: 1,
+          endorsement_counts: 1,
           mode_preference: 1,
           pace_min_per_km: 1,
           preferred_distance_km: 1,
@@ -117,6 +123,7 @@ export async function getNearbyRunners(
     const runnerMode = row.mode_preference;
 
     // Filter by mode
+    if(excluded.has(row.id)) continue;
     if (mode === 'pace_partner' && runnerMode !== 'pace_partner' && runnerMode !== 'both') {
       continue;
     }
@@ -125,7 +132,10 @@ export async function getNearbyRunners(
     }
 
     const runnerPace = Number(row.pace_min_per_km);
-    const distance = haversineDistanceKm(userLat, userLng, row.last_lat, row.last_lng);
+    // Filter and measure against the public grid too, to avoid revealing finer distances.
+    const lat = Math.round(row.last_lat * 100) / 100;
+    const lng = Math.round(row.last_lng * 100) / 100;
+    const distance = haversineDistanceKm(userLat, userLng, lat, lng);
 
     if (distance <= radius) {
       const matchScore = calculatePaceScore(userPace, runnerPace);
@@ -135,6 +145,8 @@ export async function getNearbyRunners(
         avatar_url: row.avatar_url,
         avatar_thumbnail_url: row.avatar_thumbnail_url ?? null,
         bio: row.bio || '',
+        age: row.age,
+        endorsement_counts: row.endorsement_counts,
         gender: row.gender || '',
         mode_preference: row.mode_preference,
         pace_min_per_km: runnerPace,
@@ -146,8 +158,8 @@ export async function getNearbyRunners(
         total_runs_completed: Number(row.total_runs_completed ?? 0),
         strava_verified: Boolean(row.strava_verified),
         strava_stats: row.strava_stats ?? null,
-        last_lat: row.last_lat,
-        last_lng: row.last_lng,
+        last_lat: lat,
+        last_lng: lng,
         distance_km: distance,
         match_score: matchScore,
       });

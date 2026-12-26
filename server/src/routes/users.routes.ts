@@ -1,3 +1,4 @@
+import { checkContact } from '../services/blocks.service';
 import express, { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.middleware';
@@ -13,6 +14,7 @@ import { validateBody } from '../middleware/validate.middleware';
 import { pushTokenSchema, stravaSyncSchema, updateProfileSchema } from '../schemas/api.schemas';
 
 export const usersRouter = Router();
+export const avatarRouter = Router();
 
 const avatarUpload = multer({
   storage: multer.memoryStorage(),
@@ -37,7 +39,7 @@ function handleAvatarMultipart(req: Request, res: Response, next: NextFunction) 
   next();
 }
 
-usersRouter.post(
+avatarRouter.post(
   '/avatar',
   requireAuth,
   express.json({ limit: '8mb' }),
@@ -126,6 +128,7 @@ usersRouter.patch(
 usersRouter.get('/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    await checkContact(req.userId!, userId);
     const runner = await getPublicRunnerProfile(userId);
     res.status(200).json({ runner });
   } catch (error: any) {

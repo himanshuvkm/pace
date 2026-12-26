@@ -31,6 +31,8 @@ export const googleAuthSchema = z.object({
 });
 
 export const onboardingSchema = z.object({
+  age: z.number().int().min(18).max(120).optional(),
+  gender: z.string().max(40).optional(),
   mode_preference: z.enum(['pace_partner', 'running_date', 'both']),
   pace_min_per_km: z.number().finite().min(2).max(20),
   preferred_distance_km: z.number().finite().min(1).max(100),
@@ -87,6 +89,7 @@ export const createInviteSchema = z.object({
   meeting_lat: z.coerce.number().finite().min(-90).max(90).optional().default(28.6139),
   meeting_lng: z.coerce.number().finite().min(-180).max(180).optional().default(77.2090),
   planned_distance_km: z.coerce.number().finite().min(0.5).max(100).optional().default(5.0),
+  message:z.string().trim().max(240).optional(),
   post_run_plan: z.string().max(240).nullable().optional(),
   route_id: z.string().max(128).nullable().optional(),
 });

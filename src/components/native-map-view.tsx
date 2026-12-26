@@ -1,3 +1,6 @@
+import { pace as palette } from '@/constants/pace';
+import {Image} from 'expo-image';
+import {resolveAssetUrl} from '@/api/client';
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import MapView, { Marker, Circle, Callout } from 'react-native-maps';
@@ -47,8 +50,8 @@ export function NativeMapView({
   }, [userLat, userLng, latitudeDelta, longitudeDelta]);
 
   const circleFillColor =
-    mode === 'running_date' ? 'rgba(244, 63, 94, 0.12)' : 'rgba(16, 185, 129, 0.12)';
-  const circleStrokeColor = mode === 'running_date' ? '#F43F5E' : '#10B981';
+    mode === 'running_date' ? 'rgba(27, 67, 50, 0.12)' : 'rgba(166, 51, 27, 0.12)';
+  const circleStrokeColor = mode === 'running_date' ? '#1B4332' : palette.blue;
 
   return (
     <View style={styles.container}>
@@ -86,12 +89,12 @@ export function NativeMapView({
           </View>
           <Callout tooltip>
             <View style={styles.calloutBubble}>
-              <Text style={styles.calloutTitle}>📍 Search Center</Text>
+              <Text style={styles.calloutTitle}>Search Center</Text>
               <Text style={styles.calloutSub}>
                 {addressName || `${userLat.toFixed(4)}, ${userLng.toFixed(4)}`}
               </Text>
               <Text style={styles.calloutHint}>
-                {isGpsActive ? '● Hardware GPS' : 'Drag pin to discover other areas'}
+                {isGpsActive ? 'Using your location' : 'Drag pin to discover other areas'}
               </Text>
             </View>
           </Callout>
@@ -100,13 +103,14 @@ export function NativeMapView({
         {/* Nearby Runner Markers */}
         {runners.map((runner) => {
           const isDateMode = runner.mode_preference === 'running_date';
-          const pinBg = isDateMode ? '#F43F5E' : '#10B981';
+          const pinBg = isDateMode ? '#1B4332' : palette.blue;
+          const photo=resolveAssetUrl(runner.avatar_thumbnail_url||runner.avatar_url);
 
           return (
             <Marker
               key={runner.id}
               coordinate={{ latitude: runner.last_lat, longitude: runner.last_lng }}
-              tracksViewChanges={false}>
+              tracksViewChanges={!!photo}>
               <View style={styles.runnerPinWrapper}>
                 {/* Score Pill */}
                 <View style={[styles.scoreBadge, { backgroundColor: pinBg }]}>
@@ -115,9 +119,9 @@ export function NativeMapView({
 
                 {/* Avatar Pin */}
                 <View style={[styles.runnerMarker, { backgroundColor: pinBg }]}>
-                  <Text style={styles.runnerInitial}>
+                  {photo?<Image style={{width:29,height:29,borderRadius:15}} source={photo}/>:<Text style={styles.runnerInitial}>
                     {runner.name?.[0]?.toUpperCase() ?? 'R'}
-                  </Text>
+                  </Text>}
                 </View>
               </View>
 
@@ -125,17 +129,17 @@ export function NativeMapView({
                 <View style={styles.runnerCallout}>
                   <View style={styles.calloutHeader}>
                     <Text style={styles.calloutRunnerName}>{runner.name}</Text>
-                    <Text style={styles.calloutStreak}>🔥 {runner.streak_count}d</Text>
+                    <Text style={styles.calloutStreak}>{runner.streak_count}d</Text>
                   </View>
                   <Text style={styles.calloutRunnerBio} numberOfLines={2}>
                     {runner.bio}
                   </Text>
                   <View style={styles.calloutStats}>
-                    <Text style={styles.calloutStatItem}>⚡ {runner.pace_min_per_km} min/km</Text>
-                    <Text style={styles.calloutStatItem}>📍 {runner.distance_km} km away</Text>
+                    <Text style={styles.calloutStatItem}>{runner.pace_min_per_km} min/km</Text>
+                    <Text style={styles.calloutStatItem}>{runner.distance_km.toFixed(1)} km away</Text>
                   </View>
                   <Pressable style={[styles.calloutInviteBtn, { backgroundColor: theme.primary }]}>
-                    <Text style={styles.calloutInviteText}>Send Rendezvous Proposal ➔</Text>
+                    <Text style={styles.calloutInviteText}>Invite to run ➔</Text>
                   </Pressable>
                 </View>
               </Callout>
@@ -147,7 +151,7 @@ export function NativeMapView({
       {/* Floating Map Overlay Info Banner */}
       <View style={styles.overlayBanner}>
         <Text style={styles.overlayText}>
-          🎯 Showing {runners.length} runner{runners.length === 1 ? '' : 's'} within {radiusKm} km • Drag pin to relocate
+          Showing {runners.length} runner{runners.length === 1 ? '' : 's'} within {radiusKm} km • Drag pin to relocate
         </Text>
       </View>
     </View>
@@ -235,7 +239,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
@@ -246,16 +250,16 @@ const styles = StyleSheet.create({
   calloutTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: palette.ink,
   },
   calloutSub: {
     fontSize: 11,
-    color: '#475569',
+    color: palette.secondary,
     marginTop: 2,
   },
   calloutHint: {
     fontSize: 9,
-    color: '#94A3B8',
+    color: palette.muted,
     marginTop: 4,
     fontStyle: 'italic',
   },
@@ -264,7 +268,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
@@ -281,7 +285,7 @@ const styles = StyleSheet.create({
   calloutRunnerName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: palette.ink,
   },
   calloutStreak: {
     fontSize: 11,
@@ -290,13 +294,13 @@ const styles = StyleSheet.create({
   },
   calloutRunnerBio: {
     fontSize: 11,
-    color: '#475569',
+    color: palette.secondary,
     marginBottom: 8,
   },
   calloutStats: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderRadius: 6,
     padding: 6,
     marginBottom: 8,
@@ -304,7 +308,7 @@ const styles = StyleSheet.create({
   calloutStatItem: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#334155',
+    color: palette.secondary,
   },
   calloutInviteBtn: {
     borderRadius: Radius.button,
@@ -328,7 +332,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   overlayText: {
-    color: '#F8FAFC',
+    color: palette.paper,
     fontSize: 11,
     fontWeight: '600',
   },

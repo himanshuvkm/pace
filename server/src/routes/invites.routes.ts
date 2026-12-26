@@ -24,6 +24,7 @@ invitesRouter.post(
       meeting_lat,
       meeting_lng,
       planned_distance_km,
+      message,
       post_run_plan,
       route_id,
     } = req.body;
@@ -38,6 +39,7 @@ invitesRouter.post(
         meeting_lat,
         meeting_lng,
         planned_distance_km,
+        message,
         post_run_plan: post_run_plan || undefined,
         route_id: route_id || undefined,
       });

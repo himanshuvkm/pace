@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -41,7 +42,7 @@ function QrMatrix({ value, size = 148 }: { value: string; size?: number }) {
                 style={{
                   width: cellSize,
                   height: cellSize,
-                  backgroundColor: dark ? '#0F172A' : '#FFFFFF',
+                  backgroundColor: dark ? palette.ink : '#FFFFFF',
                 }}
               />
             ))}
@@ -87,12 +88,12 @@ export function QrVoucherCard({ voucher, onRedeemed }: QrVoucherCardProps) {
         <View style={styles.headerCopy}>
           <View style={[styles.discountPill, { backgroundColor: theme.light }]}>
             <Text style={[styles.discountText, { color: theme.primary }]}>
-              ☕ {voucher.discount_pct}% OFF POST-RUN PERK
+              {voucher.discount_pct}% OFF POST-RUN PERK
             </Text>
           </View>
           <Text style={styles.cafeName}>{voucher.cafe_name}</Text>
           <Text style={styles.cafeAddress} numberOfLines={2}>
-            📍 {voucher.cafe_address} ({voucher.distance_to_spot_km} km from spot)
+            {voucher.cafe_address} ({voucher.distance_to_spot_km} km from spot)
           </Text>
         </View>
       </View>
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
     padding: 16,
-    shadowColor: '#0F172A',
+    shadowColor: palette.ink,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 14,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.line,
   },
   headerCopy: {
     flex: 1,
@@ -175,18 +176,18 @@ const styles = StyleSheet.create({
   cafeName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   cafeAddress: {
     fontSize: 11,
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 2,
   },
   perkLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#334155',
-    backgroundColor: '#F8FAFC',
+    color: palette.secondary,
+    backgroundColor: palette.paper,
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -214,13 +215,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: 1.5,
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 10,
   },
   expiryText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 3,
   },
   redeemBtn: {
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   redeemedBanner: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderRadius: Radius.button,
     paddingVertical: 10,
     alignItems: 'center',
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   redeemedBannerText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#64748B',
+    color: palette.muted,
     letterSpacing: 1,
   },
   pressed: {

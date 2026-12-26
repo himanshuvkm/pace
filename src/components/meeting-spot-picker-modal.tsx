@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useState, useRef, useCallback } from 'react';
 import {
   Modal,
@@ -112,7 +113,7 @@ export function MeetingSpotPickerModal({
               <Text style={[styles.kicker, { color: theme.primary }]}>
                 INTERACTIVE SPOT PICKER
               </Text>
-              <Text style={styles.title}>Rendezvous Location</Text>
+              <Text style={styles.title}>Meeting spot</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
               <Text style={styles.closeBtnText}>✕</Text>
@@ -144,13 +145,13 @@ export function MeetingSpotPickerModal({
                   void reverseGeocode(latitude, longitude);
                 }}>
                 <View style={[styles.markerPin, { backgroundColor: theme.primary }]}>
-                  <Text style={styles.markerText}>📍</Text>
+                  <Text style={styles.markerText}></Text>
                 </View>
               </Marker>
             </MapView>
             <View style={styles.dragHintBadge}>
               <Text style={styles.dragHintText}>
-                {geocoding ? '📍 Reverse geocoding...' : 'Tap map or drag pin to position'}
+                {geocoding ? 'Reverse geocoding...' : 'Tap map or drag pin to position'}
               </Text>
             </View>
           </View>
@@ -187,7 +188,7 @@ export function MeetingSpotPickerModal({
                     isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
                   ]}>
                   <Text style={[styles.presetPillText, isSelected && styles.selectedPillText]}>
-                    📍 {preset.name}
+                    {preset.name}
                   </Text>
                 </Pressable>
               );
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 2,
   },
   closeBtn: {
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   },
   closeBtnText: {
     fontSize: 20,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '600',
   },
   mapContainer: {
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
   },
   map: {
     width: '100%',
@@ -294,7 +295,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#475569',
+    color: palette.secondary,
     letterSpacing: 0.8,
     marginBottom: 6,
   },
@@ -303,14 +304,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#0F172A',
+    color: palette.ink,
     fontWeight: '600',
   },
   inputSpinner: {
@@ -319,14 +320,14 @@ const styles = StyleSheet.create({
   },
   coordsText: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: palette.muted,
     marginTop: 4,
     fontFamily: 'monospace',
   },
   presetLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#475569',
+    color: palette.secondary,
     letterSpacing: 0.8,
     marginTop: 14,
     marginBottom: 8,
@@ -336,17 +337,17 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   presetPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: Radius.button,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
   },
   presetPillText: {
     fontSize: 13,
-    color: '#334155',
+    color: palette.secondary,
     fontWeight: '600',
   },
   selectedPillText: {

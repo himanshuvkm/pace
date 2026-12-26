@@ -53,11 +53,12 @@ describe('Rendezvous Invites Endpoints', () => {
         meeting_lat: 28.598,
         meeting_lng: 77.198,
         planned_distance_km: 6.5,
+        message: 'See you at the gate',
         post_run_plan: 'Artisan espresso at Blue Tokai',
       });
 
     expect(res.status).toBe(201);
-    expect(res.body.invite).toBeDefined();
+    expect(res.body.invite.message).toBe('See you at the gate');
     expect(res.body.invite.sender_id).toBe(senderId);
     expect(res.body.invite.receiver_id).toBe(receiverId);
     expect(res.body.invite.status).toBe('pending');

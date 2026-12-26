@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Radius } from '@/constants/theme';
@@ -5,13 +6,14 @@ import { SurfaceBreakdown } from '@/types/route';
 import { useRunMode } from '@/context/mode-context';
 
 interface ElevationProfileChartProps {
+  illustrative?: boolean;
   profile?: number[];
   elevationGainM: number;
   surfaceBreakdown?: SurfaceBreakdown;
 }
 
 export function ElevationProfileChart({
-  profile,
+  illustrative,profile,
   elevationGainM,
   surfaceBreakdown,
 }: ElevationProfileChartProps) {
@@ -29,9 +31,9 @@ export function ElevationProfileChart({
     <View style={styles.container}>
       {/* Elevation Graph Header */}
       <View style={styles.headerRow}>
-        <Text style={styles.sectionLabel}>ELEVATION TELEMETRY</Text>
+        <Text style={styles.sectionLabel}>{illustrative?'ILLUSTRATIVE PROFILE':'ELEVATION'}</Text>
         <Text style={[styles.gainBadge, { color: theme.primary }]}>
-          ↗ +{elevationGainM} m • {minVal}–{maxVal} m ASL
+          {illustrative?'No terrain data':`+${elevationGainM} m · ${minVal}–${maxVal} m ASL`}
         </Text>
       </View>
 
@@ -59,7 +61,7 @@ export function ElevationProfileChart({
 
       {/* Surface Breakdown Bar & Chips */}
       <View style={styles.surfaceHeader}>
-        <Text style={styles.sectionLabel}>SURFACE BREAKDOWN</Text>
+        <Text style={styles.sectionLabel}>TERRAIN</Text>
         <View style={styles.surfaceBar}>
           {roadPct > 0 ? <View style={[styles.segRoad, { flex: roadPct }]} /> : null}
           {trailPct > 0 ? <View style={[styles.segTrail, { flex: trailPct }]} /> : null}
@@ -93,12 +95,12 @@ export function ElevationProfileChart({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderRadius: 14,
     padding: 12,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
   },
   headerRow: {
     flexDirection: 'row',
@@ -109,7 +111,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: palette.muted,
     letterSpacing: 0.8,
   },
   gainBadge: {
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     overflow: 'hidden',
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.line,
   },
   segRoad: {
     backgroundColor: '#3B82F6',
@@ -167,7 +169,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: Radius.chip,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -181,6 +183,6 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#334155',
+    color: palette.secondary,
   },
 });

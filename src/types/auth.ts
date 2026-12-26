@@ -20,6 +20,8 @@ export interface User {
   pace_min_per_km: number;
   preferred_distance_km: number;
   preferred_time_slot: 'morning' | 'evening' | 'flexible';
+  age?: number;
+  gender?: string;
   running_vibe: string[];
   streak_count: number;
   reputation_score?: number;
@@ -43,5 +45,7 @@ export interface OnboardingParams {
   pace_min_per_km: number;
   preferred_distance_km: number;
   preferred_time_slot: 'morning' | 'evening' | 'flexible';
+  age?: number;
+  gender?: string;
   running_vibe: string[];
 }

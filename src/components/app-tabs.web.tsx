@@ -1,34 +1,28 @@
-import {
-  Tabs,
-  TabList,
-  TabTrigger,
-  TabSlot,
-  TabTriggerSlotProps,
-  TabListProps,
-} from 'expo-router/ui';
-import { Pressable, View, StyleSheet } from 'react-native';
+import { Tabs, TabList, TabTrigger, TabSlot, TabTriggerSlotProps, TabListProps } from 'expo-router/ui';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
 
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
+import { MaxContentWidth } from '@/constants/theme';
+import { Image } from 'expo-image';
+import { pace } from '@/constants/pace';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AppTabs() {
   return (
     <Tabs>
-      <TabSlot style={{ height: '100%' }} />
+      <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="index" href="/" asChild>
-            <TabButton>Discover</TabButton>
+            <TabButton icon={require('../../assets/images/pace/discover.png')}>Discover</TabButton>
           </TabTrigger>
-          <TabTrigger name="invites" href={"/invites" as any} asChild>
-            <TabButton>Invites</TabButton>
+          <TabTrigger name="invites" href="/invites" asChild>
+            <TabButton icon={require('../../assets/images/pace/invites.png')}>Invites</TabButton>
           </TabTrigger>
-          <TabTrigger name="routes" href={"/routes" as any} asChild>
-            <TabButton>Routes</TabButton>
+          <TabTrigger name="routes" href="/routes" asChild>
+            <TabButton icon={require('../../assets/images/pace/routes.png')}>Routes</TabButton>
           </TabTrigger>
-          <TabTrigger name="profile" href={"/profile" as any} asChild>
-            <TabButton>Profile</TabButton>
+          <TabTrigger name="profile" href="/profile" asChild>
+            <TabButton icon={require('../../assets/images/pace/profile.png')}>Profile</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -36,71 +30,43 @@ export default function AppTabs() {
   );
 }
 
-export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
+export function TabButton({ children, icon, isFocused, ...props }: TabTriggerSlotProps & { icon: number }) {
   return (
-    <Pressable {...(props as any)} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
-          {children}
-        </ThemedText>
-      </ThemedView>
+    <Pressable
+      {...(props as React.ComponentProps<typeof Pressable>)}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+    >
+      <View style={[styles.iconWrap, isFocused && styles.selected]}>
+        <Image source={icon} style={styles.icon} />
+      </View>
+      <Text style={[styles.label, isFocused && styles.active]}>{children}</Text>
     </Pressable>
   );
 }
 
-export function CustomTabList(props: TabListProps) {
+function CustomTabList({ children, ...props }: TabListProps) {
+  const { bottom } = useSafeAreaInsets();
   return (
-    <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          RunMate
-        </ThemedText>
-
-        {props.children}
-      </ThemedView>
+    <View {...props} style={[styles.bar, { paddingBottom: bottom }]}>
+      <View style={styles.row}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tabListContainer: {
-    position: 'absolute',
+  bar: {
     width: '100%',
-    padding: Spacing.three,
-    justifyContent: 'center',
+    backgroundColor: pace.white,
+    borderTopWidth: 1,
+    borderColor: pace.line,
     alignItems: 'center',
-    flexDirection: 'row',
-    bottom: 0,
   },
-  innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexGrow: 1,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  brandText: {
-    marginRight: 'auto',
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#10B981',
-  },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Radius.button,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
+  row: { flexDirection: 'row', width: '100%', maxWidth: MaxContentWidth },
+  button: { flex: 1, alignItems: 'center', paddingVertical: 8, gap: 3 },
+  pressed: { opacity: 0.65 },
+  selected: { backgroundColor: pace.lime },
+  iconWrap: { width: 56, height: 30, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 21, height: 21 },
+  label: { color: '#000', fontSize: 12 },
+  active: { fontWeight: '700' },
 });

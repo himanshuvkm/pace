@@ -1,6 +1,8 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useState } from 'react';
 import {
-  Dimensions,
+  ScrollView,
+  useWindowDimensions,
   Pressable,
   StyleSheet,
   Text,
@@ -34,8 +36,8 @@ export function NativeMapView({
   const { mode, theme } = useRunMode();
   const [selectedRunner, setSelectedRunner] = useState<Runner | null>(runners[0] || null);
 
-  const containerWidth = Math.min(Dimensions.get('window').width - 32, 540);
-  const mapSize = Math.max(340, containerWidth);
+  const { width } = useWindowDimensions();
+  const mapSize = Math.min(width - 32, 540);
   const center = mapSize / 2;
 
   // Convert lat/lng offsets to map visual XY
@@ -79,7 +81,7 @@ export function NativeMapView({
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       {/* Interactive Web Vector Map Container */}
       <View
         style={[
@@ -100,11 +102,11 @@ export function NativeMapView({
               height: mapSize - 40,
               left: 20,
               top: 20,
-              borderColor: mode === 'running_date' ? '#F43F5E' : '#10B981',
+              borderColor: mode === 'running_date' ? '#C52668' : palette.blue,
               backgroundColor:
                 mode === 'running_date'
-                  ? 'rgba(244, 63, 94, 0.08)'
-                  : 'rgba(16, 185, 129, 0.08)',
+                  ? 'rgba(197, 38, 104, 0.08)'
+                  : 'rgba(57, 69, 235, 0.08)',
             },
           ]}
         />
@@ -138,7 +140,7 @@ export function NativeMapView({
         {runners.map((runner) => {
           const { x, y } = getCoordinates(runner.last_lat, runner.last_lng);
           const isSelected = selectedRunner?.id === runner.id;
-          const pinColor = runner.mode_preference === 'running_date' ? '#F43F5E' : '#10B981';
+          const pinColor = runner.mode_preference === 'running_date' ? '#C52668' : palette.blue;
 
           return (
             <Pressable
@@ -169,7 +171,7 @@ export function NativeMapView({
             <View>
               <Text style={styles.drawerName}>{selectedRunner.name}</Text>
               <Text style={styles.drawerSub}>
-                ⚡ {selectedRunner.pace_min_per_km} min/km • 📍 {selectedRunner.distance_km} km away
+                {selectedRunner.pace_min_per_km} min/km • {selectedRunner.distance_km} km away
               </Text>
             </View>
             <View style={[styles.matchChip, { backgroundColor: theme.light }]}>
@@ -187,7 +189,7 @@ export function NativeMapView({
             accessibilityRole="button"
             onPress={() => onInvite(selectedRunner)}
             style={[styles.inviteBtn, { backgroundColor: theme.primary }]}>
-            <Text style={styles.inviteBtnText}>Send Rendezvous Proposal</Text>
+            <Text style={styles.inviteBtnText}>Invite to run</Text>
           </Pressable>
         </View>
       ) : null}
@@ -195,10 +197,10 @@ export function NativeMapView({
       {/* Helper Footer */}
       <View style={styles.footerNote}>
         <Text style={styles.footerText}>
-          💡 Click anywhere on map to move search center • {isGpsActive ? '🛰️ Hardware GPS' : '📍 ' + (addressName || 'Custom Location')}
+          Tap the map to move the pin • {isGpsActive ? 'GPS' : '' + (addressName || 'Custom Location')}
         </Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -209,10 +211,10 @@ const styles = StyleSheet.create({
   },
   mapBoard: {
     position: 'relative',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -226,7 +228,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.line,
   },
   gridLineV: {
     position: 'absolute',
@@ -234,7 +236,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.line,
   },
   radiusCircle: {
     position: 'absolute',
@@ -254,7 +256,7 @@ const styles = StyleSheet.create({
     left: 28,
     fontSize: 10,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: palette.muted,
   },
   userMarker: {
     position: 'absolute',
@@ -303,7 +305,7 @@ const styles = StyleSheet.create({
   },
   selectedRunnerPin: {
     transform: [{ scale: 1.2 }],
-    borderColor: '#0F172A',
+    borderColor: palette.ink,
     zIndex: 15,
   },
   scoreBadge: {
@@ -329,7 +331,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 14,
     marginTop: 14,
     width: '92%',
@@ -349,12 +351,12 @@ const styles = StyleSheet.create({
   drawerName: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: palette.ink,
   },
   drawerSub: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 2,
   },
   matchChip: {
@@ -368,7 +370,7 @@ const styles = StyleSheet.create({
   },
   drawerBio: {
     fontSize: 12,
-    color: '#475569',
+    color: palette.secondary,
     marginBottom: 12,
     lineHeight: 18,
   },
@@ -389,7 +391,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 11,
-    color: '#64748B',
+    color: palette.muted,
     textAlign: 'center',
   },
 });

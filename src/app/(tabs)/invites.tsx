@@ -1,7 +1,12 @@
-import React, { useCallback, useState } from 'react';
+import Icon from '@expo/vector-icons/MaterialIcons';
+import { night, pace as palette } from '@/constants/pace';
+import { Image } from 'expo-image';
+import { cardSurface } from '@/constants/card-surface';
+import { SegmentedControl } from '@/components/segmented-control';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
+  FlatList, Linking,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -9,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TabHeader } from '@/components/tab-header';
 import { Radius } from '@/constants/theme';
 import { RendezvousContract } from '@/types/invite';
 import { useRunMode } from '@/context/mode-context';
@@ -31,15 +36,32 @@ function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: numbe
   return Math.round(R * c);
 }
 
+function Countdown({invite}:{invite:RendezvousContract}){
+ const {colors}=useRunMode();
+ const [now,setNow]=useState(Date.now);
+ useEffect(()=>{
+ const timer=setInterval(()=>setNow(Date.now()),60000);
+ return ()=>clearInterval(timer);
+ },[]);
+ const day=invite.target_date.match(/^\w+, (\w+) (\d+), (\d{4})$/);
+ const time=invite.target_time.match(/^(\d+):(\d+) (AM|PM)$/);
+ if(!day||!time)return null;
+ const month='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').indexOf(day[1]);
+ if(month===-1)return null;
+ const start=new Date(+day[3],month,+day[2],+time[1]%12+(time[3]==='PM'?12:0),+time[2]);
+ const minutes=Math.ceil((start.getTime()-now)/60000);
+ return minutes>0?<Text style={{fontFamily:'Outfit_600SemiBold',color:colors.pine}}>Starts in {minutes>=1440?Math.floor(minutes/1440)+'d ':''}{Math.floor(minutes/60)%24}h {minutes%60}m</Text>:null;
+}
+
 export default function InvitesScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { theme } = useRunMode();
+  const { colors, theme } = useRunMode();
+  const styles=colors===palette?lightStyles:darkStyles;
   const { coords, isGpsActive } = useUserLocation();
 
   const [invites, setInvites] = useState<RendezvousContract[]>([]);
-  const [filter, setFilter] = useState<'incoming' | 'outgoing'>('incoming');
+  const [filter, setFilter] = useState<'incoming' | 'outgoing'|'upcoming'|'completed'>('incoming');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [checkingInId, setCheckingInId] = useState<string | null>(null);
@@ -49,7 +71,7 @@ export default function InvitesScreen() {
   const fetchInvites = useCallback(async () => {
     try {
       const res = await apiClient<{ invites: RendezvousContract[] }>(
-        `/api/invites?filter=${filter}`
+        `/api/invites?filter=all`
       );
       setInvites(res.invites || []);
     } catch {
@@ -58,7 +80,7 @@ export default function InvitesScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filter]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -107,41 +129,23 @@ export default function InvitesScreen() {
       case 'arrived_at_spot':
         return { label: 'ARRIVED AT SPOT', bg: '#EFF6FF', text: '#2563EB', border: '#3B82F6' };
       case 'declined':
-        return { label: 'DECLINED', bg: '#F1F5F9', text: '#64748B', border: '#CBD5E1' };
+        return { label: 'DECLINED', bg: palette.paper, text: palette.muted, border: '#CBD5E1' };
       case 'completed':
         return { label: 'COMPLETED', bg: '#F5F3FF', text: '#7C3AED', border: '#8B5CF6' };
       default:
-        return { label: 'PENDING PROPOSAL', bg: '#FEF3C7', text: '#D97706', border: '#F59E0B' };
+        return { label: 'PENDING', bg: '#FEF3C7', text: '#D97706', border: '#F59E0B' };
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Top Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <Text style={[styles.kicker, { color: theme.primary }]}>RENDEZVOUS INBOX</Text>
-        <Text style={styles.title}>Run Proposals</Text>
-
-        {/* Incoming vs Outgoing Tabs */}
-        <View style={styles.segmentedControl}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setFilter('incoming')}
-            style={[styles.segmentBtn, filter === 'incoming' && styles.segmentBtnActive]}>
-            <Text style={[styles.segmentText, filter === 'incoming' && styles.segmentTextActive]}>
-              📥 Incoming
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setFilter('outgoing')}
-            style={[styles.segmentBtn, filter === 'outgoing' && styles.segmentBtnActive]}>
-            <Text style={[styles.segmentText, filter === 'outgoing' && styles.segmentTextActive]}>
-              📤 Outgoing
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+      <TabHeader title="Invites">
+        <SegmentedControl
+          options={[['incoming', 'Incoming'], ['outgoing', 'Sent'],['upcoming','Upcoming'],['completed','History']]}
+          value={filter}
+          onChange={setFilter}
+        />
+      </TabHeader>
 
       {/* Main List */}
       {loading ? (
@@ -150,7 +154,7 @@ export default function InvitesScreen() {
         </View>
       ) : (
         <FlatList
-          data={invites}
+          data={invites.filter(item=>filter==='upcoming'?['accepted','arrived_at_spot'].includes(item.status):filter==='completed'?item.status==='completed':filter==='incoming'?item.receiver_id===user?.id:item.sender_id===user?.id)}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -185,12 +189,12 @@ export default function InvitesScreen() {
               <View style={styles.contractCard}>
                 {/* Card Header */}
                 <View style={styles.cardHeader}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.partnerName}>
-                      {filter === 'incoming' ? `From: ${partner?.name}` : `To: ${partner?.name}`}
+                      {!isSender ? `From: ${partner?.name}` : `To: ${partner?.name}`}
                     </Text>
                     <Text style={styles.modeTag}>
-                      {item.run_mode === 'pace_partner' ? '⚡ Pace Partner' : '❤️ Running Date'}
+                      {item.run_mode === 'pace_partner' ? 'Run partner' : 'Run date'}
                     </Text>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
@@ -200,35 +204,36 @@ export default function InvitesScreen() {
                   </View>
                 </View>
 
-                {/* 5-Point Contract Summary */}
+                {isActiveRun&&<Countdown invite={item}/>}
+                {item.message && <Text style={styles.detailValue}>{item.message}</Text>}
                 <View style={styles.contractDetails}>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailIcon}>📅</Text>
+                    <Icon name="event" size={18} color={colors.muted}/>
                     <Text style={styles.detailValue}>
                       {item.target_date} at {item.target_time}
                     </Text>
                   </View>
 
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailIcon}>📍</Text>
-                    <Text style={styles.detailValue}>{item.meeting_spot_name}</Text>
+                    <Icon name="location-on" size={18} color={colors.muted}/>
+                    <Pressable accessibilityRole="link" style={{flex:1,minHeight:44,justifyContent:'center'}} onPress={()=>Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${item.meeting_lat},${item.meeting_lng}`)}><Text style={[styles.detailValue,{color:colors.accent}]}>{item.meeting_spot_name} ↗</Text></Pressable>
                   </View>
 
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailIcon}>🏃</Text>
-                    <Text style={styles.detailValue}>{item.planned_distance_km} km rendezvous run</Text>
+                    <Icon name="directions-run" size={18} color={colors.muted}/>
+                    <Text style={styles.detailValue}>{item.planned_distance_km} km run</Text>
                   </View>
 
                   {item.post_run_plan ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailIcon}>☕</Text>
+                      <Icon name="local-cafe" size={18} color={colors.muted}/>
                       <Text style={styles.detailValue}>{item.post_run_plan}</Text>
                     </View>
                   ) : null}
 
                   {item.route ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailIcon}>🗺️</Text>
+                      <Icon name="route" size={18} color={colors.muted}/>
                       <Text style={styles.detailValue}>
                         Route: {item.route.title} ({item.route.distance_km} km)
                       </Text>
@@ -241,7 +246,7 @@ export default function InvitesScreen() {
                   <View style={styles.geofenceBox}>
                     <View style={styles.geofenceHeader}>
                       <Text style={styles.geofenceTitle}>
-                        {inGeofence ? '🎯 WITHIN 100M GEOFENCE' : '📍 MEETING SPOT PROXIMITY'}
+                        {inGeofence ? 'WITHIN 100M GEOFENCE' : 'MEETING SPOT PROXIMITY'}
                       </Text>
                       <Text style={styles.geofenceDist}>
                         {isGpsActive ? (distMeters < 1000 ? `${distMeters} m away` : `${(distMeters / 1000).toFixed(1)} km away`) : 'GPS Inactive'}
@@ -252,7 +257,7 @@ export default function InvitesScreen() {
                     {partnerArrival ? (
                       <View style={styles.partnerArrivedBadge}>
                         <Text style={styles.partnerArrivedText}>
-                          🎉 {partner?.name || 'Partner'} has arrived at the spot!
+                          {partner?.name || 'Partner'} has arrived at the spot!
                         </Text>
                       </View>
                     ) : null}
@@ -275,7 +280,7 @@ export default function InvitesScreen() {
                           <ActivityIndicator color="#FFFFFF" size="small" />
                         ) : (
                           <Text style={[styles.checkInBtnText, inGeofence && styles.checkInBtnTextActive]}>
-                            {inGeofence ? '✓ Check In (In Geofence)' : "📍 I've Arrived at the Spot"}
+                            {inGeofence ? '✓ Check In (In Geofence)' : "I've Arrived at the Spot"}
                           </Text>
                         )}
                       </Pressable>
@@ -290,7 +295,7 @@ export default function InvitesScreen() {
                       accessibilityRole="button"
                       onPress={() => handleUpdateStatus(item.id, 'accepted')}
                       style={[styles.acceptBtn, { backgroundColor: theme.primary }]}>
-                      <Text style={styles.acceptBtnText}>✓ Accept Rendezvous</Text>
+                      <Text style={styles.acceptBtnText}>Accept invite</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -307,7 +312,7 @@ export default function InvitesScreen() {
                       accessibilityRole="button"
                       onPress={() => router.push(`/chat/${item.id}` as any)}
                       style={[styles.chatBtn, { backgroundColor: theme.primary }]}>
-                      <Text style={styles.chatBtnText}>💬 Coordination Chat</Text>
+                      <Text style={styles.chatBtnText}>Message</Text>
                     </Pressable>
 
                     <View style={styles.secondaryRow}>
@@ -315,14 +320,14 @@ export default function InvitesScreen() {
                         accessibilityRole="button"
                         onPress={() => setActiveBeaconInvite(item)}
                         style={styles.beaconBtn}>
-                        <Text style={styles.beaconBtnText}>🚨 Safety Beacon</Text>
+                        <Text style={styles.beaconBtnText}>Safety beacon</Text>
                       </Pressable>
 
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => router.push(`/run/complete/${item.id}` as any)}
                         style={styles.completeBtn}>
-                        <Text style={styles.completeBtnText}>✓ Complete Run</Text>
+                        <Text style={styles.completeBtnText}>Finish run</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -334,7 +339,7 @@ export default function InvitesScreen() {
                     onPress={() => router.push(`/run/complete/${item.id}` as any)}
                     style={[styles.perkBtn, { borderColor: theme.primary, backgroundColor: theme.light }]}>
                     <Text style={[styles.perkBtnText, { color: theme.primary }]}>
-                      ☕ Review Partner & Cafe QR Perk
+                      Review Partner & Cafe QR Perk
                     </Text>
                   </Pressable>
                 ) : null}
@@ -343,15 +348,21 @@ export default function InvitesScreen() {
           }}
           ListEmptyComponent={
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyIcon}>📬</Text>
+              <View style={styles.emptyIcon}>
+                <Image source={require('../../../assets/images/pace/invites.png')} style={{ width: 28, height: 28 }} />
+              </View>
               <Text style={styles.emptyTitle}>
-                {filter === 'incoming' ? 'No incoming proposals' : 'No outgoing proposals'}
+                {filter==='upcoming'?'No confirmed runs':filter==='completed'?'No completed runs':filter === 'incoming' ? 'No invites yet' : 'No invites sent'}
               </Text>
               <Text style={styles.emptySubtitle}>
                 {filter === 'incoming'
-                  ? 'Runners nearby will send you rendezvous invites matching your pace and mode.'
-                  : 'Explore runners in the Discover tab and propose your first structured run!'}
+                  ? 'When a runner invites you, their time and meeting spot will appear here.'
+                  : 'Find a runner in Discover and invite them to join you.'}
               </Text>
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/(tabs)')}
+                style={({ pressed }) => [styles.discover, pressed && { opacity: 0.8 }]}>
+                <Text style={{ color: palette.white, fontWeight: '700' }}>Find a runner  ↗</Text>
+              </Pressable>
             </View>
           }
         />
@@ -363,7 +374,7 @@ export default function InvitesScreen() {
           visible={!!activeBeaconInvite}
           onClose={() => setActiveBeaconInvite(null)}
           inviteId={activeBeaconInvite.id}
-          partnerName={filter === 'incoming' ? activeBeaconInvite.sender?.name : activeBeaconInvite.receiver?.name}
+          partnerName={activeBeaconInvite.receiver_id===user?.id ? activeBeaconInvite.sender?.name : activeBeaconInvite.receiver?.name}
           meetingSpot={activeBeaconInvite.meeting_spot_name}
           meetingTime={activeBeaconInvite.target_time}
           targetDate={activeBeaconInvite.target_date}
@@ -375,58 +386,10 @@ export default function InvitesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (palette:typeof night)=>StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  header: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  kicker: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#0F172A',
-    marginTop: 2,
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: Radius.control,
-    padding: 3,
-    marginTop: 12,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: Radius.button,
-    alignItems: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  segmentTextActive: {
-    color: '#0F172A',
+    backgroundColor: palette.paper,
   },
   loaderCenter: {
     flex: 1,
@@ -437,32 +400,20 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 80,
   },
-  contractCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 16,
-    marginVertical: 6,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
+  contractCard: { ...cardSurface, backgroundColor:palette.white, marginVertical: 6 },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
   partnerName: {
-    fontSize: 16,
+    fontSize: 21, letterSpacing: -0.6,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   modeTag: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -478,7 +429,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   contractDetails: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderRadius: 12,
     padding: 12,
     marginTop: 12,
@@ -496,7 +447,7 @@ const styles = StyleSheet.create({
   detailValue: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: palette.secondary,
     flex: 1,
   },
   geofenceBox: {
@@ -537,7 +488,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   alreadyArrivedChip: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.line,
     paddingVertical: 8,
     borderRadius: 10,
     alignItems: 'center',
@@ -545,10 +496,10 @@ const styles = StyleSheet.create({
   alreadyArrivedText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: palette.secondary,
   },
   checkInBtn: {
-    backgroundColor: '#0F172A',
+    backgroundColor: palette.ink,
     paddingVertical: 10,
     borderRadius: Radius.button,
     alignItems: 'center',
@@ -582,10 +533,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
   },
   declineBtnText: {
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '700',
     fontSize: 14,
   },
@@ -626,10 +577,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.button,
     paddingVertical: 9,
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
   },
   completeBtnText: {
-    color: '#475569',
+    color: palette.secondary,
     fontWeight: '700',
     fontSize: 12,
   },
@@ -645,28 +596,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   emptyCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 32,
     alignItems: 'center',
     marginTop: 40,
   },
+  discover: {
+    backgroundColor: palette.blue, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 24, marginTop: 20,
+  },
   emptyIcon: {
-    fontSize: 40,
+    backgroundColor: palette.lime, padding: 16, borderRadius: 32, marginBottom: 16,
   },
   emptyTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 12,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: palette.muted,
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 20,
   },
 });
+
+const lightStyles=makeStyles(palette);
+const darkStyles=makeStyles(night);

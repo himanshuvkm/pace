@@ -1,3 +1,4 @@
+import {checkContact,excludedPartners} from './blocks.service';
 import crypto from 'crypto';
 import {
   invitesCollection,
@@ -19,6 +20,7 @@ export interface CreateInviteInput {
   meeting_lat: number;
   meeting_lng: number;
   planned_distance_km: number;
+  message?: string;
   post_run_plan?: string;
   route_id?: string;
 }
@@ -34,6 +36,7 @@ export interface RendezvousInvite {
   meeting_lat: number;
   meeting_lng: number;
   planned_distance_km: number;
+  message?: string;
   post_run_plan: string | null;
   route_id: string | null;
   status: 'pending' | 'accepted' | 'arrived_at_spot' | 'declined' | 'completed';
@@ -75,7 +78,8 @@ function serializeInvite(doc: RunInviteDoc): RendezvousInvite {
     meeting_lat: Number(doc.meeting_lat),
     meeting_lng: Number(doc.meeting_lng),
     planned_distance_km: Number(doc.planned_distance_km),
-    post_run_plan: doc.post_run_plan,
+    message: doc.message,
+  post_run_plan: doc.post_run_plan,
     route_id: doc.route_id,
     status: doc.status,
     sender_arrived: Boolean(doc.sender_arrived),
@@ -97,6 +101,7 @@ export async function createInvite(
     throw error;
   }
 
+  await checkContact(senderId,input.receiver_id);
   const receiverCheck = await usersCollection().findOne(
     { id: input.receiver_id },
     { projection: { _id: 0, id: 1 } }
@@ -126,7 +131,8 @@ export async function createInvite(
     meeting_lat: input.meeting_lat,
     meeting_lng: input.meeting_lng,
     planned_distance_km: input.planned_distance_km || 5.0,
-    post_run_plan: input.post_run_plan || null,
+    message: input.message,
+  post_run_plan: input.post_run_plan || null,
     route_id: input.route_id || null,
     status: 'pending',
     sender_arrived: false,
@@ -162,6 +168,7 @@ export async function getInvites(
     queryFilter = { sender_id: userId };
   }
 
+  const excluded=await excludedPartners(userId);
   const inviteDocs = await invitesCollection()
     .find(queryFilter, { projection: { _id: 0 } })
     .sort({ created_at: -1 })
@@ -197,7 +204,7 @@ export async function getInvites(
   const routeMap = new Map(routes.map((r) => [r.id, r]));
 
   return inviteDocs
-    .filter((row) => userMap.has(row.sender_id) && userMap.has(row.receiver_id))
+    .filter((row) => !excluded.has(row.sender_id) && !excluded.has(row.receiver_id) && userMap.has(row.sender_id) && userMap.has(row.receiver_id))
     .map((row) => {
       const sender = userMap.get(row.sender_id)!;
       const receiver = userMap.get(row.receiver_id)!;
@@ -244,6 +251,7 @@ export async function updateInviteStatus(
     throw error;
   }
 
+  await checkContact(invite.sender_id,invite.receiver_id);
   const participants = await usersCollection()
     .find(
       { id: { $in: [invite.sender_id, invite.receiver_id] } },

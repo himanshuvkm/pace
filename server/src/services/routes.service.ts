@@ -258,18 +258,10 @@ export function parseGpxXml(gpxXml: string): {
 export function serializeRouteToGpx(route: RunningRoute): string {
   const createdIso = route.created_at || new Date().toISOString();
   const trackpoints = route.waypoints
-    .map((wp, idx) => {
-      const ele =
-        typeof wp.elevation_m === 'number'
-          ? wp.elevation_m
-          : route.elevation_profile[
-              Math.min(
-                route.elevation_profile.length - 1,
-                Math.floor((idx / Math.max(1, route.waypoints.length - 1)) * (route.elevation_profile.length - 1))
-              )
-            ] ?? 215;
+    .map((wp) => {
+      const elevationTag = typeof wp.elevation_m === 'number' ? `\n        <ele>${wp.elevation_m}</ele>` : '';
       const nameTag = wp.label ? `\n        <name>${escapeXml(wp.label)}</name>` : '';
-      return `      <trkpt lat="${wp.lat}" lon="${wp.lng}">\n        <ele>${ele}</ele>${nameTag}\n      </trkpt>`;
+      return `      <trkpt lat="${wp.lat}" lon="${wp.lng}">${elevationTag}${nameTag}\n      </trkpt>`;
     })
     .join('\n');
 

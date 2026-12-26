@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Radius } from '@/constants/theme';
@@ -30,7 +31,7 @@ export function RouteDrawerMap({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>🗺️ Route Waypoint Canvas (Web)</Text>
+      <Text style={styles.title}>Route Waypoint Canvas (Web)</Text>
       <Text style={styles.sub}>
         Interactive vector map tracing runs on iOS & Android. On Web, add sequential GPS points below:
       </Text>
@@ -46,7 +47,7 @@ export function RouteDrawerMap({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: '#CBD5E1',
@@ -59,11 +60,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   sub: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     textAlign: 'center',
   },
   addBtn: {

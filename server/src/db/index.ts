@@ -22,6 +22,7 @@ export interface UserDoc {
   google_id: string | null;
   onboarding_completed: boolean;
   bio: string;
+  age?: number;
   gender: string;
   mode_preference: 'pace_partner' | 'running_date' | 'both';
   pace_min_per_km: number;
@@ -54,6 +55,7 @@ export interface RunInviteDoc {
   meeting_lat: number;
   meeting_lng: number;
   planned_distance_km: number;
+  message?: string;
   post_run_plan: string | null;
   route_id: string | null;
   status: 'pending' | 'accepted' | 'arrived_at_spot' | 'declined' | 'completed';

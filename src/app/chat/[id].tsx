@@ -1,3 +1,4 @@
+import { pace as palette } from '@/constants/pace';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -147,11 +148,11 @@ export default function ChatScreen() {
         </Pressable>
 
         <View style={styles.partnerInfo}>
-          <Text style={styles.partnerName}>{partner?.name || 'Rendezvous Partner'}</Text>
+          <Text style={styles.partnerName}>{partner?.name || 'Run partner'}</Text>
           <View style={styles.connStatusRow}>
             <View style={[styles.connDot, { backgroundColor: isConnected ? '#10B981' : '#F59E0B' }]} />
             <Text style={[styles.statusIndicator, { color: isConnected ? '#059669' : '#D97706' }]}>
-              {isConnected ? 'Real-Time Connected' : 'Connecting...'}
+              {isConnected ? 'Connected' : 'Connecting...'}
             </Text>
           </View>
         </View>
@@ -161,7 +162,7 @@ export default function ChatScreen() {
           accessibilityRole="button"
           onPress={() => setBeaconVisible(true)}
           style={styles.beaconHeaderBtn}>
-          <Text style={styles.beaconHeaderText}>🚨 Beacon</Text>
+          <Text style={styles.beaconHeaderText}>Safety beacon</Text>
         </Pressable>
       </View>
 
@@ -171,9 +172,9 @@ export default function ChatScreen() {
           <View style={styles.bannerRow}>
             <View style={styles.bannerInfoCol}>
               <Text style={styles.bannerItem}>
-                📅 {invite.target_date} · {invite.target_time} ({invite.planned_distance_km} km)
+                {invite.target_date} · {invite.target_time} ({invite.planned_distance_km} km)
               </Text>
-              <Text style={styles.bannerItem}>📍 {invite.meeting_spot_name}</Text>
+              <Text style={styles.bannerItem}>{invite.meeting_spot_name}</Text>
             </View>
 
             {/* Direct Route Directions Link */}
@@ -181,19 +182,20 @@ export default function ChatScreen() {
               accessibilityRole="button"
               onPress={handleOpenDirections}
               style={[styles.directionsBtn, { borderColor: theme.primary }]}>
-              <Text style={[styles.directionsBtnText, { color: theme.primary }]}>🧭 Directions</Text>
+              <Text style={[styles.directionsBtnText, { color: theme.primary }]}>Directions</Text>
             </Pressable>
           </View>
 
           {invite.post_run_plan ? (
-            <Text style={styles.bannerPostPlan}>☕ {invite.post_run_plan}</Text>
+            <Text style={styles.bannerPostPlan}>{invite.post_run_plan}</Text>
           ) : null}
 
           {/* Arrival Status & Check-In Row */}
           <View style={styles.arrivalStatusRow}>
+            {invite.status!=='completed'&&<Pressable style={{minHeight:44,justifyContent:'center'}} onPress={()=>router.push({pathname:'/run/complete/[id]',params:{id}})}><Text style={{color:theme.primary,fontFamily:'Outfit_600SemiBold'}}>Finish run</Text></Pressable>}
             {partnerArrival ? (
               <Text style={styles.partnerArrivalText}>
-                🎉 {partner?.name} has arrived at the spot!
+                {partner?.name} has arrived at the spot!
               </Text>
             ) : null}
 
@@ -208,7 +210,7 @@ export default function ChatScreen() {
                 {checkingIn ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.inlineCheckInText}>📍 Check In: I&apos;ve Arrived</Text>
+                  <Text style={styles.inlineCheckInText}>Check in</Text>
                 )}
               </Pressable>
             )}
@@ -242,7 +244,7 @@ export default function ChatScreen() {
               }
             }
 
-            const isLocationSnippet = item.content.includes('📍 Live GPS Location:') || item.content.includes('📍 My Live Location:');
+            const isLocationSnippet = item.content.includes('Live GPS Location:') || item.content.includes('My Live Location:');
 
             return (
               <View style={[styles.bubbleWrapper, isMe ? styles.myWrapper : styles.partnerWrapper]}>
@@ -257,16 +259,16 @@ export default function ChatScreen() {
                   {isLocationSnippet ? (
                     <View style={styles.locationSnippetContent}>
                       <Text style={[styles.locationSnippetTitle, isMe && styles.myMessageText]}>
-                        📍 Live GPS Pin Shared
+                        Live GPS Pin Shared
                       </Text>
                       <Pressable
                         onPress={() => {
                           const urlMatch = item.content.match(/https:\/\/\S+/);
                           if (urlMatch) void Linking.openURL(urlMatch[0]);
                         }}
-                        style={[styles.locationSnippetLinkBtn, { backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : '#E2E8F0' }]}>
+                        style={[styles.locationSnippetLinkBtn, { backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : palette.line }]}>
                         <Text style={[styles.locationSnippetLinkText, isMe && styles.myMessageText]}>
-                          🗺️ View Pin on Map →
+                          View Pin on Map →
                         </Text>
                       </Pressable>
                     </View>
@@ -282,10 +284,10 @@ export default function ChatScreen() {
           }}
           ListEmptyComponent={
             <View style={styles.emptyMessages}>
-              <Text style={styles.emptyIcon}>💬</Text>
-              <Text style={styles.emptyTitle}>Instant Coordination Active</Text>
+              <Text style={styles.emptyIcon}></Text>
+              <Text style={styles.emptyTitle}>Plan your run together</Text>
               <Text style={styles.emptySubtitle}>
-                Your rendezvous is accepted! Coordinate attire, pace expectations, and arrival in real time.
+                You’re running together! Say hello and confirm where to meet.
               </Text>
             </View>
           }
@@ -308,7 +310,7 @@ export default function ChatScreen() {
           onPress={handleShareLocation}
           style={[styles.shareLocationBtn, { borderColor: theme.primary }]}>
           <Text style={[styles.shareLocationText, { color: theme.primary }]}>
-            📍 Share GPS Location
+            Share GPS Location
           </Text>
         </Pressable>
 
@@ -371,7 +373,7 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
   },
   header: {
     flexDirection: 'row',
@@ -381,16 +383,16 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: palette.line,
   },
   backBtn: {
-    padding: 8,
+    padding: 12,
     borderRadius: Radius.button,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
   },
   backBtnText: {
     fontSize: 18,
-    color: '#0F172A',
+    color: palette.ink,
     fontWeight: '800',
   },
   partnerInfo: {
@@ -398,9 +400,9 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   partnerName: {
-    fontSize: 16,
+    fontSize: 20, letterSpacing: -0.6,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   connStatusRow: {
     flexDirection: 'row',
@@ -433,7 +435,7 @@ const styles = StyleSheet.create({
   contractBanner: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
@@ -449,7 +451,7 @@ const styles = StyleSheet.create({
   bannerItem: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: palette.secondary,
     lineHeight: 18,
   },
   directionsBtn: {
@@ -457,7 +459,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.button,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
   },
   directionsBtnText: {
     fontSize: 12,
@@ -465,7 +467,7 @@ const styles = StyleSheet.create({
   },
   bannerPostPlan: {
     fontSize: 11,
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 4,
     fontWeight: '600',
   },
@@ -525,7 +527,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     maxWidth: '80%',
-    borderRadius: 18,
+    borderRadius: 22,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
@@ -535,7 +537,7 @@ const styles = StyleSheet.create({
   partnerBubble: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderBottomLeftRadius: 4,
   },
   locationSnippetBubble: {
@@ -547,7 +549,7 @@ const styles = StyleSheet.create({
   locationSnippetTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   locationSnippetLinkBtn: {
     borderRadius: Radius.button,
@@ -558,11 +560,11 @@ const styles = StyleSheet.create({
   locationSnippetLinkText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: palette.ink,
   },
   messageText: {
     fontSize: 14,
-    color: '#0F172A',
+    color: palette.ink,
     lineHeight: 20,
   },
   myMessageText: {
@@ -570,7 +572,7 @@ const styles = StyleSheet.create({
   },
   timestamp: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: palette.muted,
     alignSelf: 'flex-end',
     marginTop: 4,
   },
@@ -589,12 +591,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 10,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: palette.muted,
     textAlign: 'center',
     marginTop: 4,
     lineHeight: 18,
@@ -612,7 +614,7 @@ const styles = StyleSheet.create({
   actionBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     paddingVertical: 6,
     paddingHorizontal: 12,
     flexDirection: 'row',
@@ -624,14 +626,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     marginRight: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
   },
   shareLocationText: {
     fontSize: 12,
     fontWeight: '800',
   },
   promptChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderRadius: Radius.button,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -639,7 +641,7 @@ const styles = StyleSheet.create({
   },
   promptText: {
     fontSize: 12,
-    color: '#475569',
+    color: palette.secondary,
     fontWeight: '600',
   },
   inputBar: {
@@ -649,12 +651,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     gap: 8,
   },
   input: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 20,
@@ -662,7 +664,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
     maxHeight: 100,
-    color: '#0F172A',
+    color: palette.ink,
   },
   sendBtn: {
     width: 38,

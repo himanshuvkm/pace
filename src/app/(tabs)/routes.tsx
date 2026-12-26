@@ -1,3 +1,5 @@
+import { night, pace as palette } from '@/constants/pace';
+import { cardSurface } from '@/constants/card-surface';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,18 +11,19 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TabHeader } from '@/components/tab-header';
 import { Radius } from '@/constants/theme';
 import { RunningRoute } from '@/types/route';
 import { useRunMode } from '@/context/mode-context';
 import { apiClient } from '@/api/client';
+import { RoutePreview } from '@/components/route-preview';
 import { ElevationProfileChart } from '@/components/elevation-profile-chart';
 import { exportRouteGpxFile, pickAndReadGpxFile } from '@/utils/gpx';
 
 export default function RoutesScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { theme } = useRunMode();
+  const { colors, theme, selectRoute } = useRunMode();
+  const styles=colors===palette?lightStyles:darkStyles;
 
   const [routes, setRoutes] = useState<RunningRoute[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,36 +100,29 @@ export default function RoutesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <Text style={[styles.kicker, { color: theme.primary }]}>SCENIC & POPULAR TRACKS</Text>
-        <View style={styles.headerTopRow}>
-          <Text style={styles.title}>Curated Routes</Text>
-          <View style={styles.headerActions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={handleImportGpx}
-              disabled={importingGpx}
-              style={[styles.secondaryHeaderBtn, { borderColor: theme.primary }]}>
-              {importingGpx ? (
-                <ActivityIndicator size="small" color={theme.primary} />
-              ) : (
-                <Text style={[styles.secondaryHeaderBtnText, { color: theme.primary }]}>
-                  📥 Import GPX
-                </Text>
-              )}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/routes/create' as any)}
-              style={[styles.primaryHeaderBtn, { backgroundColor: theme.primary }]}>
-              <Text style={styles.primaryHeaderBtnText}>+ Create</Text>
-            </Pressable>
-          </View>
+      <TabHeader title="Routes">
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleImportGpx}
+            disabled={importingGpx}
+            style={[styles.secondaryHeaderBtn, { borderColor: theme.primary }]}>
+            {importingGpx ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : (
+              <Text style={[styles.secondaryHeaderBtnText, { color: theme.primary }]}>
+                Import GPX
+              </Text>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/routes/create' as any)}
+            style={[styles.primaryHeaderBtn, { backgroundColor: theme.primary }]}>
+            <Text style={styles.primaryHeaderBtnText}>+ Create route</Text>
+          </Pressable>
         </View>
-        <Text style={styles.subtitle}>
-          Draw custom loops, import Strava/Garmin GPX traces, or inspect elevation & surface telemetry.
-        </Text>
-      </View>
+      </TabHeader>
 
       {banner ? (
         <View
@@ -141,7 +137,7 @@ export default function RoutesScreen() {
               styles.bannerText,
               { color: banner.type === 'ok' ? theme.primary : '#B91C1C' },
             ]}>
-            {banner.type === 'ok' ? '✓ ' : '⚠ '}
+            {banner.type === 'ok' ? '✓ ' : ''}
             {banner.text}
           </Text>
         </View>
@@ -165,6 +161,7 @@ export default function RoutesScreen() {
             />
           }
           renderItem={({ item }) => {
+            const illustrative=item.source!=='curated' && (item.waypoints??[]).filter(w=>w.elevation_m!=null).length<2;
             const visibleWaypoints = (item.waypoints || []).slice(0, 4);
             const extraCount = Math.max(0, (item.waypoints?.length || 0) - visibleWaypoints.length);
             const sourceLabel =
@@ -172,15 +169,15 @@ export default function RoutesScreen() {
 
             return (
               <View style={styles.routeCard}>
-                <View style={styles.routeHeader}>
+                <RoutePreview points={item.waypoints??[]} /><View style={styles.routeHeader}>
                   <View style={styles.titleBlock}>
                     <View style={styles.titleMetaRow}>
                       <View style={styles.sourceBadge}>
-                        <Text style={styles.sourceBadgeText}>{sourceLabel}</Text>
+                        <Text style={styles.sourceBadgeText}>{sourceLabel} · {item.distance_km>10||item.elevation_gain_m>150?'Challenging':item.distance_km>5||item.elevation_gain_m>50?'Moderate':'Easy'}</Text>
                       </View>
                     </View>
                     <Text style={styles.routeTitle}>{item.title}</Text>
-                    <Text style={styles.locationName}>📍 {item.location_name}</Text>
+                    <Text style={styles.locationName}>{item.location_name}</Text>
                   </View>
                   <View style={[styles.distBadge, { backgroundColor: theme.light, borderColor: theme.primary }]}>
                     <Text style={[styles.distText, { color: theme.primary }]}>{item.distance_km} km</Text>
@@ -200,7 +197,7 @@ export default function RoutesScreen() {
                   <View style={styles.divider} />
                   <View style={styles.statItem}>
                     <Text style={styles.statLabel}>ELEVATION</Text>
-                    <Text style={styles.statValue}>+{item.elevation_gain_m} m</Text>
+                    <Text style={styles.statValue}>{illustrative?'Unknown':`+${item.elevation_gain_m} m`}</Text>
                   </View>
                   <View style={styles.divider} />
                   <View style={styles.statItem}>
@@ -211,6 +208,7 @@ export default function RoutesScreen() {
 
                 {/* Elevation Profile & Surface Telemetry */}
                 <ElevationProfileChart
+                  illustrative={illustrative}
                   profile={item.elevation_profile}
                   elevationGainM={item.elevation_gain_m}
                   surfaceBreakdown={item.surface_breakdown}
@@ -221,7 +219,7 @@ export default function RoutesScreen() {
                   <View style={styles.waypointsList}>
                     {visibleWaypoints.map((wp, idx) => (
                       <View key={idx} style={styles.wpChip}>
-                        <Text style={styles.wpText}>🚩 {wp.label || `Point ${idx + 1}`}</Text>
+                        <Text style={styles.wpText}>{wp.label || `Point ${idx + 1}`}</Text>
                       </View>
                     ))}
                     {extraCount > 0 ? (
@@ -236,13 +234,13 @@ export default function RoutesScreen() {
                 <View style={styles.cardActionsRow}>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => router.push('/(tabs)/' as any)}
+                    onPress={() => { selectRoute(item); router.navigate('/(tabs)'); }}
                     style={({ pressed }) => [
                       styles.planRunBtn,
                       { backgroundColor: theme.primary },
                       pressed && styles.pressed,
                     ]}>
-                    <Text style={styles.planRunBtnText}>Find Partners</Text>
+                    <Text style={styles.planRunBtnText}>Find runners</Text>
                   </Pressable>
 
                   <Pressable
@@ -253,7 +251,7 @@ export default function RoutesScreen() {
                     {exportingId === item.id ? (
                       <ActivityIndicator size="small" color="#334155" />
                     ) : (
-                      <Text style={styles.exportBtnText}>📤 Export GPX</Text>
+                      <Text style={styles.exportBtnText}>Export GPX</Text>
                     )}
                   </Pressable>
                 </View>
@@ -266,69 +264,22 @@ export default function RoutesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (palette:typeof night)=>StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
   },
-  header: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  kicker: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 2,
-    gap: 8,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#0F172A',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
+  headerActions: { flexDirection: 'row', gap: 10 },
   secondaryHeaderBtn: {
-    borderWidth: 1,
-    borderRadius: Radius.button,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    minWidth: 94,
-    alignItems: 'center',
+    flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center',
+    borderWidth: 1, borderRadius: Radius.button,
   },
-  secondaryHeaderBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
+  secondaryHeaderBtnText: { fontSize: 14, fontWeight: '700', textAlign: 'center' },
   primaryHeaderBtn: {
+    flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center',
     borderRadius: Radius.button,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
   },
-  primaryHeaderBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  subtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 6,
-    lineHeight: 18,
-  },
+  primaryHeaderBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   banner: {
     marginHorizontal: 16,
     marginTop: 10,
@@ -353,19 +304,7 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 80,
   },
-  routeCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 16,
-    marginVertical: 6,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
+  routeCard: { ...cardSurface, backgroundColor:palette.white, marginVertical: 6 },
   routeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -380,7 +319,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   sourceBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.lime,
     borderRadius: Radius.chip,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -388,17 +327,17 @@ const styles = StyleSheet.create({
   sourceBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#475569',
+    color: palette.secondary,
     letterSpacing: 0.7,
   },
   routeTitle: {
-    fontSize: 17,
+    fontSize: 22, letterSpacing: -0.6,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   locationName: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -414,13 +353,13 @@ const styles = StyleSheet.create({
   },
   description: {
     fontSize: 13,
-    color: '#475569',
+    color: palette.secondary,
     marginTop: 8,
     lineHeight: 18,
   },
   statsRow: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.ink,
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -434,19 +373,19 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: '#BBC1E5',
     letterSpacing: 0.5,
   },
   statValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#FFFFFF',
     marginTop: 2,
   },
   divider: {
     width: 1,
     height: 22,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.secondary,
   },
   waypointsList: {
     flexDirection: 'row',
@@ -455,14 +394,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   wpChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   wpText: {
     fontSize: 11,
-    color: '#475569',
+    color: palette.secondary,
     fontWeight: '600',
   },
   cardActionsRow: {
@@ -486,12 +425,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.button,
     paddingVertical: 11,
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderWidth: 1,
     borderColor: '#CBD5E1',
   },
   exportBtnText: {
-    color: '#334155',
+    color: palette.secondary,
     fontWeight: '800',
     fontSize: 12,
   },
@@ -499,3 +438,6 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
 });
+
+const lightStyles=makeStyles(palette);
+const darkStyles=makeStyles(night);

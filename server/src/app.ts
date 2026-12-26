@@ -4,7 +4,7 @@ import { runnersRouter } from './routes/runners.routes';
 import { invitesRouter } from './routes/invites.routes';
 import { chatsRouter } from './routes/chats.routes';
 import { routesRouter } from './routes/routes.routes';
-import { usersRouter } from './routes/users.routes';
+import { avatarRouter, usersRouter } from './routes/users.routes';
 import { runsRouter } from './routes/runs.routes';
 import { safetyRouter } from './routes/safety.routes';
 import { getUploadsRoot } from './services/avatar.service';
@@ -21,9 +21,12 @@ export function createApp(options?: { apiMaxRequests?: number; authMaxRequests?:
   app.set('trust proxy', 1);
   app.use(buildHelmetMiddleware());
   app.use(buildCorsMiddleware());
-  app.use(express.json({ limit: '1mb' }));
   app.use('/uploads', express.static(getUploadsRoot()));
   app.use('/api', createApiRateLimiter(options?.apiMaxRequests ? { max: options.apiMaxRequests } : undefined));
+
+  // Authenticate photo uploads before parsing their larger base64 request body.
+  app.use('/api/users', avatarRouter);
+  app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (_req, res) => {
     res.json({

@@ -7,6 +7,8 @@ export interface Runner {
   avatar_url: string | null;
   avatar_thumbnail_url?: string | null;
   bio: string;
+  age?: number;
+  endorsement_counts?: Record<string, number>;
   gender: string;
   mode_preference: 'pace_partner' | 'running_date' | 'both';
   pace_min_per_km: number;

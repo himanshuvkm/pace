@@ -1,3 +1,5 @@
+import { pace, night } from '@/constants/pace';
+import type { RunningRoute } from '@/types/route';
 import React, { createContext, useContext, useState } from 'react';
 import { useAuth } from './auth-context';
 
@@ -9,25 +11,22 @@ export interface ModeTheme {
   dark: string;
   label: string;
   icon: string;
-  kicker: string;
 }
 
 export const MODE_THEMES: Record<RunMode, ModeTheme> = {
   pace_partner: {
-    primary: '#10B981', // Athletic Emerald
-    light: '#ECFDF5',
-    dark: '#047857',
+    primary: '#A6331B',
+    light: '#FBE5DE',
+    dark: '#702211',
     label: 'Pace Partner',
     icon: '⚡',
-    kicker: 'ATHLETIC PACE MODE',
   },
   running_date: {
-    primary: '#F43F5E', // Vibrant Rose
-    light: '#FFF1F2',
-    dark: '#BE123C',
+    primary: '#1B543D',
+    light: '#D9F3E3',
+    dark: '#123426',
     label: 'Running Date',
     icon: '❤️',
-    kicker: 'SOCIAL CHEMISTRY MODE',
   },
 };
 
@@ -36,15 +35,23 @@ interface ModeContextType {
   setMode: (mode: RunMode) => void;
   toggleMode: () => void;
   theme: ModeTheme;
+  colors: typeof pace;
+  dark: boolean;
+  toggleDark: () => void;
+  route: RunningRoute | null;
+  selectRoute: (route: RunningRoute | null) => void;
 }
 
 const ModeContext = createContext<ModeContextType | null>(null);
 
 export function ModeProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const defaultMode: RunMode = user?.mode_preference === 'running_date' ? 'running_date' : 'pace_partner';
+  const defaultMode: RunMode =
+    user?.mode_preference === 'running_date' ? 'running_date' : 'pace_partner';
   const [selectedMode, setSelectedMode] = useState<RunMode | null>(null);
 
+  const [dark, setDark] = useState(false);
+  const [route, selectRoute] = useState<RunningRoute | null>(null);
   const mode = selectedMode ?? defaultMode;
 
   const setMode = (newMode: RunMode) => {
@@ -58,7 +65,19 @@ export function ModeProvider({ children }: { children: React.ReactNode }) {
   const theme = MODE_THEMES[mode];
 
   return (
-    <ModeContext.Provider value={{ mode, setMode, toggleMode, theme }}>
+    <ModeContext.Provider
+      value={{
+        mode,
+        setMode,
+        toggleMode,
+        theme,
+        colors: dark ? night : pace,
+        dark,
+        toggleDark: () => setDark(!dark),
+        route,
+        selectRoute,
+      }}
+    >
       {children}
     </ModeContext.Provider>
   );

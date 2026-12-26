@@ -1,3 +1,6 @@
+import {SendInviteModal} from '@/components/send-invite-modal';
+import {clockTime} from '@/components/runner-card';
+import { pace as palette } from '@/constants/pace';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,14 +27,15 @@ import {
 import { QrVoucherCard } from '@/components/qr-voucher-card';
 
 const PACE_OPTIONS: { value: PaceAccuracy; icon: string; label: string; sub: string }[] = [
-  { value: 'faster', icon: '⚡', label: 'Faster', sub: 'Quicker than stated pace' },
-  { value: 'spot_on', icon: '🎯', label: 'Spot On', sub: 'Within ±10 sec/km' },
-  { value: 'slower', icon: '🐢', label: 'Slower', sub: 'More relaxed effort' },
+  { value: 'faster', icon: '', label: 'Faster', sub: 'Quicker than stated pace' },
+  { value: 'spot_on', icon: '', label: 'Spot On', sub: 'Within ±10 sec/km' },
+  { value: 'slower', icon: '', label: 'Slower', sub: 'More relaxed effort' },
 ];
 
 export default function CompleteRunScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const inviteId = Array.isArray(id) ? id[0] : id;
+  const [again,setAgain]=useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { refreshUser } = useAuth();
@@ -116,8 +120,8 @@ export default function CompleteRunScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.kicker, { color: theme.primary }]}>POST-RUN DEBRIEF & PERKS</Text>
-          <Text style={styles.title}>Session Complete 🎉</Text>
+          <Text style={[styles.kicker, { color: theme.primary }]}>PACE   /   FINISH</Text>
+          <Text style={styles.title}>{summary?.my_review?'Run complete.':'Finish your run'}</Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.closeBtn}>
           <Text style={styles.closeBtnText}>✕</Text>
@@ -145,12 +149,12 @@ export default function CompleteRunScreen() {
                 <Text style={styles.recapLabel}>RUN PARTNER</Text>
                 <Text style={styles.recapPartnerName}>{summary.partner?.name || 'Running Buddy'}</Text>
                 <Text style={styles.recapMeta}>
-                  📍 {summary.invite.meeting_spot_name} • {summary.invite.planned_distance_km} km
+                  {summary.invite.meeting_spot_name} • {summary.invite.planned_distance_km} km
                 </Text>
               </View>
               <View style={[styles.streakPill, { backgroundColor: theme.light }]}>
                 <Text style={[styles.streakPillText, { color: theme.primary }]}>
-                  🔥 {summary.me?.streak_count ?? 1}d Streak
+                  {summary.me?.streak_count ?? 1}d Streak
                 </Text>
               </View>
             </View>
@@ -158,17 +162,17 @@ export default function CompleteRunScreen() {
             <View style={styles.statsStrip}>
               <View style={styles.statCell}>
                 <Text style={styles.statKicker}>YOUR REPUTATION</Text>
-                <Text style={styles.statVal}>⭐ {summary.me?.reputation_score ?? 100}</Text>
+                <Text style={styles.statVal}>{summary.me?.reputation_score ?? 100}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statCell}>
                 <Text style={styles.statKicker}>PARTNER SCORE</Text>
-                <Text style={styles.statVal}>⭐ {summary.partner?.reputation_score ?? 100}</Text>
+                <Text style={styles.statVal}>{summary.partner?.reputation_score ?? 100}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statCell}>
                 <Text style={styles.statKicker}>COMPLETED</Text>
-                <Text style={styles.statVal}>🏃 {summary.me?.total_runs_completed ?? 0} runs</Text>
+                <Text style={styles.statVal}>{summary.me?.total_runs_completed ?? 0} runs</Text>
               </View>
             </View>
           </View>
@@ -181,7 +185,7 @@ export default function CompleteRunScreen() {
               <Text style={styles.sectionTitle}>1. Pace Accuracy Calibration</Text>
               <Text style={styles.sectionSub}>
                 Did {summary.partner?.name || 'your partner'} match their stated pace (
-                {summary.partner?.pace_min_per_km ?? '5.30'} min/km)?
+                {clockTime(Math.round((summary.partner?.pace_min_per_km??5.5)*60))} min/km)?
               </Text>
 
               <View style={styles.paceRow}>
@@ -261,10 +265,10 @@ export default function CompleteRunScreen() {
                 Pace rating:{' '}
                 <Text style={styles.boldText}>
                   {summary.my_review.pace_accuracy === 'spot_on'
-                    ? '🎯 Spot On (±10s/km)'
+                    ? 'Spot On (±10s/km)'
                     : summary.my_review.pace_accuracy === 'faster'
-                    ? '⚡ Faster'
-                    : '🐢 Slower'}
+                    ? 'Faster'
+                    : 'Slower'}
                 </Text>
               </Text>
               {summary.my_review.endorsements.length > 0 ? (
@@ -285,7 +289,7 @@ export default function CompleteRunScreen() {
           {/* Partner's Review (if submitted) */}
           {summary.partner_review ? (
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>💬 {summary.partner?.name}&apos;s Feedback</Text>
+              <Text style={styles.sectionTitle}>{summary.partner?.name}&apos;s Feedback</Text>
               <Text style={styles.submittedMeta}>
                 Rated your pace:{' '}
                 <Text style={styles.boldText}>{summary.partner_review.pace_accuracy.replace('_', ' ')}</Text>
@@ -304,7 +308,7 @@ export default function CompleteRunScreen() {
 
           {/* Post-Run Cafe Perk Voucher */}
           <View style={styles.voucherSection}>
-            <Text style={styles.voucherHeading}>☕ POST-RUN CAFE PERK</Text>
+            <Text style={styles.voucherHeading}>POST-RUN CAFE PERK</Text>
             {summary.voucher ? (
               <QrVoucherCard voucher={summary.voucher} onRedeemed={handleVoucherRedeemed} />
             ) : summary.nearby_cafe ? (
@@ -325,6 +329,8 @@ export default function CompleteRunScreen() {
               </View>
             )}
           </View>
+          {summary.my_review&&summary.partner&&<Pressable onPress={()=>setAgain(true)} style={[styles.primaryBtn,{backgroundColor:theme.primary}]}><Text style={styles.primaryBtnText}>Invite to run again</Text></Pressable>}
+          {again&&summary.partner&&<SendInviteModal visible runner={summary.partner} previous={summary.invite} initialMeetingSpot={summary.invite.meeting_spot_name} initialDistanceKm={summary.invite.planned_distance_km} onClose={()=>setAgain(false)} onSuccess={()=>router.replace('/invites')}/>}
         </ScrollView>
       ) : null}
     </View>
@@ -334,7 +340,7 @@ export default function CompleteRunScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
   },
   header: {
     flexDirection: 'row',
@@ -344,7 +350,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: palette.line,
   },
   kicker: {
     fontSize: 10,
@@ -352,17 +358,17 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
   title: {
-    fontSize: 22,
+    fontSize: 28, letterSpacing: -1,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 2,
   },
   closeBtn: {
-    padding: 8,
+    backgroundColor: palette.paper, borderRadius: 24, padding: 12,
   },
   closeBtnText: {
     fontSize: 20,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '700',
   },
   centered: {
@@ -373,7 +379,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '600',
   },
   scrollContent: {
@@ -384,7 +390,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 16,
   },
   recapTopRow: {
@@ -399,18 +405,18 @@ const styles = StyleSheet.create({
   recapLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: palette.muted,
     letterSpacing: 1,
   },
   recapPartnerName: {
     fontSize: 19,
     fontWeight: '900',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 2,
   },
   recapMeta: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     fontWeight: '600',
     marginTop: 3,
   },
@@ -426,7 +432,7 @@ const styles = StyleSheet.create({
   statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderRadius: 12,
     paddingVertical: 10,
     marginTop: 14,
@@ -438,19 +444,19 @@ const styles = StyleSheet.create({
   statKicker: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: palette.muted,
     letterSpacing: 0.6,
   },
   statVal: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 3,
   },
   statDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: palette.line,
   },
   errorBanner: {
     backgroundColor: '#FEE2E2',
@@ -464,17 +470,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 16,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   sectionSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 3,
     marginBottom: 10,
   },
@@ -484,9 +490,9 @@ const styles = StyleSheet.create({
   },
   paceOption: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 8,
@@ -498,12 +504,12 @@ const styles = StyleSheet.create({
   paceLabel: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
     marginTop: 4,
   },
   paceSub: {
     fontSize: 10,
-    color: '#64748B',
+    color: palette.muted,
     textAlign: 'center',
     marginTop: 2,
   },
@@ -513,9 +519,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   badgePill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: palette.paper,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: Radius.button,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -523,19 +529,19 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: palette.secondary,
   },
   badgeTextActive: {
     color: '#FFFFFF',
   },
   notesInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: palette.paper,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     borderRadius: 12,
     padding: 12,
     fontSize: 13,
-    color: '#0F172A',
+    color: palette.ink,
     minHeight: 72,
     textAlignVertical: 'top',
     marginBottom: 14,
@@ -552,18 +558,18 @@ const styles = StyleSheet.create({
   },
   submittedMeta: {
     fontSize: 13,
-    color: '#475569',
+    color: palette.secondary,
     marginTop: 6,
   },
   boldText: {
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   notesPreview: {
     marginTop: 8,
     fontSize: 13,
     fontStyle: 'italic',
-    color: '#475569',
+    color: palette.secondary,
   },
   voucherSection: {
     gap: 8,
@@ -571,7 +577,7 @@ const styles = StyleSheet.create({
   voucherHeading: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: palette.muted,
     letterSpacing: 1.2,
     marginLeft: 4,
   },
@@ -579,17 +585,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: palette.line,
     padding: 16,
   },
   perkPreviewTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: palette.ink,
   },
   perkPreviewSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     marginTop: 4,
     lineHeight: 18,
   },

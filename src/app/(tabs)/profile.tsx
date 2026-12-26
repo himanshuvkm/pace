@@ -1,3 +1,6 @@
+import {clockTime} from '@/components/runner-card';
+import { night, pace as palette } from '@/constants/pace';
+import { cardSurface } from '@/constants/card-surface';
 import React, { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
 import {
@@ -14,7 +17,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabHeader } from '@/components/tab-header';
 import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useRunMode } from '@/context/mode-context';
@@ -27,9 +30,10 @@ import { StravaConnectCard } from '@/components/strava-connect-card';
 
 export default function ProfileScreen() {
   const { user, logout, refreshUser } = useAuth();
-  const { theme } = useRunMode();
+  const { colors, theme } = useRunMode();
+  const styles=colors===palette?lightStyles:darkStyles;
 
-  const [emergencyPhone, setEmergencyPhone] = useState(user?.emergency_contact || '+919876543210');
+  const [emergencyPhone, setEmergencyPhone] = useState(user?.emergency_contact || '');
   const [savingContact, setSavingContact] = useState(false);
   const [contactSaved, setContactSaved] = useState(false);
   const [beaconModalVisible, setBeaconModalVisible] = useState(false);
@@ -68,10 +72,10 @@ export default function ProfileScreen() {
 
   const modeDisplay =
     user?.mode_preference === 'pace_partner'
-      ? '⚡ Athletic Pace Partner'
+      ? 'Run partner'
       : user?.mode_preference === 'running_date'
-      ? '❤️ Social Running Date'
-      : '⚡❤️ Dual Mode (Athletic & Social)';
+      ? 'Run date'
+      : 'Run partner + run date';
 
   const handleSyncLocation = async () => {
     setSyncingLocation(true);
@@ -203,9 +207,9 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.page} edges={['top']}>
+    <View style={styles.page}>
+      <TabHeader title="Profile" />
       <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={[styles.kicker, { color: theme.primary }]}>YOUR ATHLETIC PASSPORT</Text>
 
       {/* Main Profile Card */}
       <View style={styles.card}>
@@ -229,7 +233,7 @@ export default function ProfileScreen() {
               {uploadingAvatar ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.avatarEditIcon}>📷</Text>
+                <Text style={styles.avatarEditIcon}>＋</Text>
               )}
             </View>
           </Pressable>
@@ -242,7 +246,7 @@ export default function ProfileScreen() {
             ) : null}
             <Text style={styles.email}>{user?.email}</Text>
             <Text style={styles.streakText}>
-              🔥 {user?.streak_count || 1}-day streak • ⭐ {user?.reputation_score ?? 100} rep • 🏃 {user?.total_runs_completed ?? 0} runs
+              {user?.streak_count || 1}-day streak • {user?.reputation_score ?? 100} rep • {user?.total_runs_completed ?? 0} runs
             </Text>
           </View>
         </View>
@@ -258,7 +262,7 @@ export default function ProfileScreen() {
         <View style={styles.stats}>
           <View style={styles.stat}>
             <Text style={styles.statLabel}>PACE</Text>
-            <Text style={styles.statValue}>{user?.pace_min_per_km ?? '5.30'} min/km</Text>
+            <Text style={styles.statValue}>{clockTime(Math.round((user?.pace_min_per_km??5.5)*60))} min/km</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>
@@ -267,15 +271,17 @@ export default function ProfileScreen() {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>
-            <Text style={styles.statLabel}>SLOT</Text>
+            <Text style={styles.statLabel}>TIME</Text>
             <Text style={styles.statValue}>{user?.preferred_time_slot ?? 'morning'}</Text>
           </View>
         </View>
 
-        {/* Vibes List */}
+        <Text style={styles.sectionLabel}>NEXT MILESTONE</Text>
+        <Text style={styles.email}>{(user?.total_runs_completed??0)%10} of 10 runs toward your next ten-run milestone</Text>
+        <View style={{height:6,borderRadius:4,backgroundColor:colors.surface,marginVertical:12}}><View style={{height:6,borderRadius:4,width:`${((user?.total_runs_completed??0)%10)*10}%`,backgroundColor:colors.accent}}/></View>
         {user?.running_vibe?.length ? (
           <View style={styles.vibes}>
-            <Text style={styles.sectionLabel}>YOUR RUN VIBES</Text>
+            <Text style={styles.sectionLabel}>RUN STYLE</Text>
             <View style={styles.vibeChips}>
               {user.running_vibe.map((v, i) => (
                 <View key={i} style={styles.vibeChip}>
@@ -305,7 +311,7 @@ export default function ProfileScreen() {
       {/* Post-Run Cafe Perks Vouchers */}
       {vouchers.length > 0 ? (
         <View style={styles.perksSection}>
-          <Text style={styles.perksKicker}>☕ POST-RUN CAFE PERKS ({vouchers.length})</Text>
+          <Text style={styles.perksKicker}>CAFÉ REWARDS ({vouchers.length})</Text>
           {vouchers.map((voucher) => (
             <QrVoucherCard
               key={voucher.id}
@@ -322,9 +328,9 @@ export default function ProfileScreen() {
       <StravaConnectCard />
 
       {/* Live Geolocation Card */}
-      <View style={styles.card}>
+      <View style={[styles.card, { marginTop: 16 }]}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionLabel}>RUNNER GEOLOCATION</Text>
+          <Text style={styles.sectionLabel}>LOCATION</Text>
           <Pressable
             accessibilityRole="button"
             onPress={handleSyncLocation}
@@ -333,12 +339,12 @@ export default function ProfileScreen() {
             {syncingLocation ? (
               <ActivityIndicator size="small" color={theme.primary} />
             ) : (
-              <Text style={[styles.syncGpsText, { color: theme.primary }]}>🛰️ Sync GPS</Text>
+              <Text style={[styles.syncGpsText, { color: theme.primary }]}>Update GPS</Text>
             )}
           </Pressable>
         </View>
         <Text style={styles.geoCoordsText}>
-          📍 Coordinates: {user?.last_lat ? Number(user.last_lat).toFixed(4) : '28.6139'}° N,{' '}
+          Coordinates: {user?.last_lat ? Number(user.last_lat).toFixed(4) : '28.6139'}° N,{' '}
           {user?.last_lng ? Number(user.last_lng).toFixed(4) : '77.2090'}° E
         </Text>
         <Text style={styles.geoHelpText}>
@@ -352,11 +358,11 @@ export default function ProfileScreen() {
       {/* Safety Beacon Section */}
       <View style={styles.safetyCard}>
         <View style={styles.safetyHeader}>
-          <Text style={styles.safetyIcon}>🚨</Text>
+          <Text style={styles.safetyIcon}></Text>
           <View style={styles.safetyCopy}>
-            <Text style={styles.safetyTitle}>Safety Beacon & Emergency Dispatch</Text>
+            <Text style={styles.safetyTitle}>Safety center</Text>
             <Text style={styles.safetySubtitle}>
-              When meeting a run partner, a 1-tap dispatch sends your rendezvous coordinates, route, and partner credentials to this contact.
+              Save a trusted contact for calls and safety messages. Open the beacon during a run to set a check-in timer.
             </Text>
           </View>
         </View>
@@ -390,8 +396,8 @@ export default function ProfileScreen() {
           <View style={styles.activeTimerBanner}>
             <Text style={styles.activeTimerBannerText}>
               {activeTimer.status === 'alerted'
-                ? '⚠️ Safety check-in overdue! Tap to confirm you are safe.'
-                : `🛡️ Safety Timer armed (${activeTimer.duration_minutes}m + ${activeTimer.grace_minutes}m grace)`}
+                ? 'Safety check-in overdue! Tap to confirm you are safe.'
+                : `Safety Timer armed (${activeTimer.duration_minutes}m + ${activeTimer.grace_minutes}m grace)`}
             </Text>
           </View>
         ) : null}
@@ -401,7 +407,7 @@ export default function ProfileScreen() {
           onPress={() => setBeaconModalVisible(true)}
           style={({ pressed }) => [styles.testBeaconBtn, pressed && styles.pressed]}>
           <Text style={styles.testBeaconText}>
-            {activeTimer ? '🛡️ Manage Safety Timer & Beacon' : '🚨 Open Safety Beacon & Timer'}
+            {activeTimer ? 'Manage Safety Timer & Beacon' : 'Open Safety Beacon & Timer'}
           </Text>
         </Pressable>
       </View>
@@ -413,7 +419,7 @@ export default function ProfileScreen() {
           void logout();
         }}
         style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
-        <Text style={styles.signOutText}>Sign Out of RunMate</Text>
+        <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
 
       {/* Test Beacon Modal */}
@@ -425,17 +431,16 @@ export default function ProfileScreen() {
         onTimerUpdated={setActiveTimer}
       />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 16, paddingTop: 20, paddingBottom: 80 },
-  kicker: { fontSize: 11, fontWeight: '800', letterSpacing: 2, marginBottom: 12 },
-  card: { borderRadius: 20, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', padding: 20 },
+const makeStyles = (palette:typeof night)=>StyleSheet.create({
+  page: { flex: 1, backgroundColor: palette.paper },
+  content: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 16, paddingBottom: 80 },
+  card: {...cardSurface, backgroundColor:palette.white},
   profileHeader: { flexDirection: 'row', alignItems: 'center' },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#E2E8F0' },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: palette.line },
   avatarBtn: { position: 'relative', width: 64, height: 64, justifyContent: 'center', alignItems: 'center' },
   avatarEditBadge: {
     position: 'absolute',
@@ -453,8 +458,8 @@ const styles = StyleSheet.create({
   avatarFallback: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 26, fontWeight: '800' },
   profileCopy: { flex: 1, marginLeft: 14 },
-  name: { color: '#0F172A', fontSize: 20, fontWeight: '900' },
-  email: { color: '#64748B', fontSize: 13, marginTop: 2 },
+  name: { color: palette.ink, fontSize: 24, letterSpacing: -0.8, fontWeight: '900' },
+  email: { color: palette.muted, fontSize: 13, marginTop: 2 },
   stravaVerifiedPill: {
     alignSelf: 'flex-start',
     backgroundColor: '#FFEDD5',
@@ -470,7 +475,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
-  streakText: { color: '#D97706', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  streakText: { color: palette.blue, fontSize: 12, fontWeight: '700', marginTop: 4 },
   modeBadge: {
     alignSelf: 'flex-start',
     borderRadius: 14,
@@ -484,20 +489,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingVertical: 14,
     marginTop: 16,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: palette.ink, borderRadius: 16,
     alignItems: 'center',
   },
   stat: { flex: 1, alignItems: 'center' },
-  statLabel: { color: '#94A3B8', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  statValue: { color: '#0F172A', fontSize: 14, fontWeight: '700', marginTop: 4 },
-  statDivider: { width: 1, height: 24, backgroundColor: '#E2E8F0' },
+  statLabel: { color: '#BBC1E5', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  statValue: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', marginTop: 4 },
+  statDivider: { width: 1, height: 24, backgroundColor: palette.secondary },
   vibes: { marginTop: 16 },
-  sectionLabel: { color: '#94A3B8', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  sectionLabel: { color: palette.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   vibeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  vibeChip: { backgroundColor: '#F1F5F9', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  vibeChipText: { color: '#475569', fontSize: 12, fontWeight: '600' },
+  vibeChip: { backgroundColor: palette.paper, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
+  vibeChipText: { color: palette.secondary, fontSize: 12, fontWeight: '600' },
 
   safetyCard: {
     marginTop: 16,
@@ -537,14 +540,14 @@ const styles = StyleSheet.create({
   },
   contactInput: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     borderWidth: 1,
     borderColor: '#FCA5A5',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
-    color: '#0F172A',
+    color: palette.ink,
   },
   saveContactBtn: {
     borderRadius: Radius.button,
@@ -578,7 +581,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   testBeaconBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     borderWidth: 1.5,
     borderColor: '#EF4444',
     borderRadius: Radius.button,
@@ -613,12 +616,12 @@ const styles = StyleSheet.create({
   geoCoordsText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: palette.ink,
     marginBottom: 4,
   },
   geoHelpText: {
     fontSize: 12,
-    color: '#64748B',
+    color: palette.muted,
     lineHeight: 16,
   },
   perksSection: {
@@ -628,8 +631,11 @@ const styles = StyleSheet.create({
   perksKicker: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: palette.muted,
     letterSpacing: 1.4,
     marginLeft: 4,
   },
 });
+
+const lightStyles=makeStyles(palette);
+const darkStyles=makeStyles(night);
