@@ -645,6 +645,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   inputBar: {
+    marginBottom: 6,
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 12,

@@ -12,16 +12,16 @@ export default function AppTabs() {
       <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="index" href="/" asChild>
+          <TabTrigger name="index" href="/(tabs)" asChild>
             <TabButton icon={require('../../assets/images/pace/discover.png')}>Discover</TabButton>
           </TabTrigger>
-          <TabTrigger name="invites" href="/invites" asChild>
+          <TabTrigger name="invites" href="/(tabs)/invites" asChild>
             <TabButton icon={require('../../assets/images/pace/invites.png')}>Invites</TabButton>
           </TabTrigger>
-          <TabTrigger name="routes" href="/routes" asChild>
+          <TabTrigger name="routes" href="/(tabs)/routes" asChild>
             <TabButton icon={require('../../assets/images/pace/routes.png')}>Routes</TabButton>
           </TabTrigger>
-          <TabTrigger name="profile" href="/profile" asChild>
+          <TabTrigger name="profile" href="/(tabs)/profile" asChild>
             <TabButton icon={require('../../assets/images/pace/profile.png')}>Profile</TabButton>
           </TabTrigger>
         </CustomTabList>
