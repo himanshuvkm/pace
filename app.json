@@ -67,7 +67,8 @@
           "photosPermission": "PACE uses your photo library so you can upload an authentic profile picture.",
           "cameraPermission": "PACE uses your camera so you can take an athletic passport profile photo."
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
