@@ -31,6 +31,7 @@ export interface SerializedSafetyTimer {
   acknowledged_at: string | null;
   dispatched_at: string | null;
   dispatch_payload: string | null;
+  dispatch_failed: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -60,6 +61,7 @@ export function serializeSafetyTimer(doc: SafetyTimerDoc): SerializedSafetyTimer
     acknowledged_at: doc.acknowledged_at ? doc.acknowledged_at.toISOString() : null,
     dispatched_at: doc.dispatched_at ? doc.dispatched_at.toISOString() : null,
     dispatch_payload: doc.dispatch_payload,
+    dispatch_failed: Boolean(doc.dispatch_failed),
     created_at: doc.created_at.toISOString(),
     updated_at: doc.updated_at.toISOString(),
   };
@@ -158,51 +160,77 @@ async function evaluateTimerTransition(doc: SafetyTimerDoc, now: Date): Promise<
     }
   }
 
-  if (doc.status === 'alerted' && doc.grace_expires_at <= now) {
+  if (doc.status === 'alerted' && doc.grace_expires_at <= now && !doc.dispatch_failed &&
+      (!doc.dispatch_retry_at || doc.dispatch_retry_at <= now)) {
     const user = await usersCollection().findOne(
       { id: doc.user_id },
       { projection: { _id: 0, name: 1 } }
     );
     const payload = buildEmergencyDispatchMessage(doc, user?.name || 'RunMate Runner');
 
-    const dispatched = await safetyTimersCollection().findOneAndUpdate(
-      { id: doc.id, status: 'alerted' },
+    // Claim one attempt across polling clients and sweepers. Recover after a worker crash.
+    const claim = await safetyTimersCollection().findOneAndUpdate(
       {
-        $set: {
-          status: 'dispatched',
-          dispatched_at: now,
-          dispatch_payload: payload,
-          updated_at: now,
-        },
+        id: doc.id,
+        status: 'alerted',
+        dispatch_failed: { $ne: true },
+        $or: [{ dispatch_retry_at: { $exists: false } }, { dispatch_retry_at: { $lte: now } }],
       },
-      { returnDocument: 'after', projection: { _id: 0 } }
+      {
+        $set: { dispatch_payload: payload, dispatch_retry_at: new Date(now.getTime() + 30_000) },
+        $inc: { dispatch_attempts: 1 },
+      },
+      { returnDocument: 'after' }
     );
+    if (!claim) return doc;
 
-    if (dispatched) {
-      void sendPushNotification(dispatched.user_id, {
-        title: 'Safety message ready',
-        body: 'No safety check-in received before grace period expired. Emergency GPS payload is ready.',
-        data: { type: 'safety_dispatched', timerId: dispatched.id, inviteId: dispatched.invite_id },
-      });
-
-      const webhookUrl = process.env.SAFETY_DISPATCH_WEBHOOK_URL?.trim();
-      if (webhookUrl) {
-        void fetch(webhookUrl, {
+    const webhook = process.env.SAFETY_DISPATCH_WEBHOOK_URL?.trim();
+    const configured = webhook?.startsWith('https://') && Boolean(claim.emergency_contact.trim());
+    let accepted = false;
+    if (configured && webhook) {
+      try {
+        const response = await fetch(webhook, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(5000),
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': claim.id },
           body: JSON.stringify({
-            timer_id: dispatched.id,
-            user_id: dispatched.user_id,
-            emergency_contact: dispatched.emergency_contact,
+            timer_id: claim.id,
+            user_id: claim.user_id,
+            emergency_contact: claim.emergency_contact,
             message: payload,
-            lat: dispatched.last_lat,
-            lng: dispatched.last_lng,
+            lat: claim.last_lat,
+            lng: claim.last_lng,
           }),
-        }).catch(() => undefined);
+        });
+        accepted = response.ok;
+      } catch {
+        // Do not log the webhook URL, emergency contact or location.
       }
-
-      doc = dispatched;
     }
+    const failed = !accepted && (!configured || (claim.dispatch_attempts ?? 0) >= 3);
+    if (!accepted) {
+      console.error('[Safety] Webhook unconfirmed', claim.id, failed ? 'manual action required' : 'retry scheduled');
+    }
+    const result = await safetyTimersCollection().findOneAndUpdate(
+      { id: claim.id, status: 'alerted', dispatch_attempts: claim.dispatch_attempts },
+      { $set: {
+        ...(accepted ? { status: 'dispatched' as const, dispatched_at: now } : {}),
+        dispatch_failed: failed,
+        updated_at: now,
+      } },
+      { returnDocument: 'after' }
+    );
+    if (result && (failed || accepted)) {
+      void sendPushNotification(result.user_id, {
+        title: accepted ? 'Safety alert accepted' : 'Safety alert unconfirmed',
+        body: accepted
+          ? 'The alert service accepted your message. Contact receipt is unconfirmed.'
+          : 'Automatic delivery is unconfirmed. Contact your emergency contact directly.',
+        data: { type: accepted ? 'safety_dispatched' : 'safety_failed', timerId: result.id, inviteId: result.invite_id },
+      });
+    }
+    doc = result ?? doc;
   }
 
   return doc;
@@ -283,6 +311,7 @@ export async function processOverdueSafetyTimers(now: Date = new Date()): Promis
     .find(
       {
         status: { $in: ['active', 'alerted'] },
+        dispatch_failed: { $ne: true },
         $or: [{ expires_at: { $lte: now } }, { grace_expires_at: { $lte: now } }],
       },
       { projection: { _id: 0 } }

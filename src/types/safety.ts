@@ -23,6 +23,7 @@ export interface SafetyTimer {
   alerted_at: string | null;
   acknowledged_at: string | null;
   dispatched_at: string | null;
+  dispatch_failed?: boolean;
   dispatch_payload: string | null;
   created_at: string;
   updated_at: string;

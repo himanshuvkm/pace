@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { releaseOrigin } from './release-url';
+
 let authToken: string | null = null;
 
 export function setApiAuthToken(token: string | null) {
@@ -9,6 +11,7 @@ export function setApiAuthToken(token: string | null) {
 
 export function getApiBaseUrl(): string {
   const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (!__DEV__) return releaseOrigin(configuredUrl);
   if (configuredUrl) return configuredUrl.replace(/\/$/, '');
 
   if (Platform.OS === 'web') {

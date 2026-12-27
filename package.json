@@ -48,6 +48,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "check:api": "node --env-file-if-exists=.env scripts/check-release-api.js",
+    "eas-build-pre-install": "node scripts/check-release-api.js --eas",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",

@@ -165,6 +165,9 @@ export interface SafetyTimerDoc {
   acknowledged_at: Date | null;
   dispatched_at: Date | null;
   dispatch_payload: string | null;
+  dispatch_attempts?: number;
+  dispatch_retry_at?: Date;
+  dispatch_failed?: boolean;
   created_at: Date;
   updated_at: Date;
 }

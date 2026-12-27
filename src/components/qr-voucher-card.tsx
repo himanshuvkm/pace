@@ -1,4 +1,4 @@
-import { night, pace, pace as palette } from '@/constants/pace';
+import { night, pace as palette } from '@/constants/pace';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -13,7 +13,7 @@ interface QrVoucherCardProps {
   onRedeemed?: (updated: CafeVoucher) => void;
 }
 
-function QrMatrix({ value, size = 148, darkMode }: { value: string; size?: number; darkMode:boolean }) {
+function QrMatrix({ value, size = 148 }: { value: string; size?: number }) {
   const matrix = useMemo(() => {
     const qr = QRCode.create(value, { errorCorrectionLevel: 'M' });
     const count = qr.modules.size;
@@ -28,12 +28,12 @@ function QrMatrix({ value, size = 148, darkMode }: { value: string; size?: numbe
     return { count, rows };
   }, [value]);
 
-  const styles=makeStyles(darkMode?night:palette);
-  const cellSize = Math.floor(size / matrix.count);
+  const styles = lightStyles;
+  const cellSize = Math.max(1, Math.floor(size / matrix.count));
   const actualSize = cellSize * matrix.count;
 
   return (
-    <View style={[styles.qrFrame, { width: actualSize + 16, height: actualSize + 16 }]}>
+    <View style={[styles.qrFrame, { padding: cellSize * 4 }]}>
       <View style={{ width: actualSize, height: actualSize }}>
         {matrix.rows.map((row, rIdx) => (
           <View key={rIdx} style={styles.qrRow}>
@@ -43,7 +43,7 @@ function QrMatrix({ value, size = 148, darkMode }: { value: string; size?: numbe
                 style={{
                   width: cellSize,
                   height: cellSize,
-                  backgroundColor: darkMode ? palette.ink : "#FFFFFF",
+                  backgroundColor: dark ? '#000000' : '#FFFFFF',
                 }}
               />
             ))}
@@ -103,7 +103,7 @@ export function QrVoucherCard({ voucher, onRedeemed }: QrVoucherCardProps) {
       <Text style={styles.perkLabel}>{voucher.perk_label}</Text>
 
       <View style={styles.qrSection}>
-        <QrMatrix value={qrPayload} darkMode={colors!==pace} />
+        <QrMatrix value={qrPayload} />
         <Text style={styles.codeLabel}>{voucher.code}</Text>
         <Text style={styles.expiryText}>
           {voucher.redeemed
@@ -202,11 +202,10 @@ const makeStyles=(palette:typeof night)=>StyleSheet.create({
     marginBottom: 12,
   },
   qrFrame: {
-    backgroundColor: palette.white,
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: palette.line,
-    padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },

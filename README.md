@@ -37,7 +37,7 @@ The default database is `pace` at `mongodb://127.0.0.1:27017/pace`. If you use a
 npm --prefix server run dev
 ```
 
-The server initializes MongoDB, seeds initial data, and starts HTTP and WebSocket listeners on port `4000`. Leave this terminal running.
+The server initializes MongoDB and starts HTTP and WebSocket listeners on port `4000`. Leave this terminal running. To load sample runners, routes, and café offers locally, set `SEED_DEMO_DATA=true` in `server/.env`. Production ignores this flag. Existing records are preserved.
 
 ### 3. Verify the connection and start the app
 
@@ -108,7 +108,9 @@ The server test command prepares a MongoDB binary before running Jest. The first
 
 **API.** Install development dependencies in the build stage and run `npm --prefix server run build`. In the runtime environment, run `node dist/index.js` from the `server/` directory with production dependencies and server environment variables available. The `npm start` script recompiles TypeScript, so it requires build tools. Configure the reverse proxy to forward WebSocket upgrades and use `/ready` for readiness checks.
 
-**App.** Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS API origin before building. The [EAS configuration](eas.json) defines development, preview, and production profiles. The development profile targets an Android APK or the iOS Simulator.
+**Safety alerts.** Configure an HTTPS `SAFETY_DISPATCH_WEBHOOK_URL` and test it with a controlled contact. The receiver must deduplicate requests by the `Idempotency-Key` header (timer ID). The server allows five seconds per request and retries unconfirmed requests up to twice at intervals of at least 30 seconds. A 2xx response confirms service acceptance only. If configuration or the emergency contact is missing, or all attempts fail, the timer stays open for manual action.
+
+**App.** Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS API origin in the production build environment. Run `npm run check:api` with the same value before exporting web or publishing updates. Production EAS builds run this check automatically. It requires a successful `/ready` response with a healthy persistent database. The [EAS configuration](eas.json) defines development, preview, and production profiles. The development profile targets an Android APK or the iOS Simulator.
 
 ## License
 

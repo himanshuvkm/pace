@@ -113,7 +113,7 @@ Emergency Contact: ${emergencyPhone}`;
       onTimerUpdated?.(res.timer);
 
       if (
-        res.timer?.status === 'dispatched' &&
+        res.timer?.dispatch_failed &&
         res.timer.dispatch_payload &&
         autoDispatchedIdRef.current !== res.timer.id
       ) {
@@ -138,7 +138,7 @@ Emergency Contact: ${emergencyPhone}`;
         onTimerUpdated?.(res.timer);
 
         if (
-          res.timer?.status === 'dispatched' &&
+          res.timer?.dispatch_failed &&
           res.timer.dispatch_payload &&
           autoDispatchedIdRef.current !== res.timer.id
         ) {
@@ -157,7 +157,7 @@ Emergency Contact: ${emergencyPhone}`;
 
   // Countdown tick & server status check when an active/alerted timer is open
   useEffect(() => {
-    if (!visible || !activeTimer || (activeTimer.status !== 'active' && activeTimer.status !== 'alerted')) {
+    if (!visible || !activeTimer || activeTimer.dispatch_failed || (activeTimer.status !== 'active' && activeTimer.status !== 'alerted')) {
       return;
     }
 
@@ -294,9 +294,9 @@ Emergency Contact: ${emergencyPhone}`;
                           : styles.statusSafe,
                       ]}>
                       {isDispatched
-                        ? 'SAFETY MESSAGE READY'
+                        ? 'ALERT ACCEPTED'
                         : isAlerted
-                        ? 'ARE YOU SAFE? GRACE PERIOD'
+                        ? activeTimer.dispatch_failed ? 'ALERT UNCONFIRMED' : 'ARE YOU SAFE? GRACE PERIOD'
                         : 'DEAD-MAN SWITCH ARMED'}
                     </Text>
                     <Text style={styles.countdownText}>
@@ -310,7 +310,11 @@ Emergency Contact: ${emergencyPhone}`;
 
                   <Text style={styles.timerMeta}>
                     {isDispatched
-                      ? 'Grace period expired without check-in. Emergency GPS payload prepared.'
+                      ? 'The alert service accepted your message. Contact receipt is unconfirmed.'
+                      : activeTimer.dispatch_failed
+                      ? 'Automatic delivery is unconfirmed. Contact your emergency contact directly.'
+                      : isAlerted && nowMs >= graceMs
+                      ? 'Waiting for the alert service. Delivery is unconfirmed.'
                       : isAlerted
                       ? 'Run duration elapsed! Check in before grace countdown hits zero to prevent auto-dispatch.'
                       : `Run: ${activeTimer.duration_minutes}m + ${activeTimer.grace_minutes}m grace • Spot: ${activeTimer.meeting_spot}`}

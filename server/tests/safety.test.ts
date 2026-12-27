@@ -42,7 +42,12 @@ describe('Automated Safety Beacon Timers (Dead-Man Switch)', () => {
     partnerId = partnerRes.body.user.id;
   });
 
+  beforeEach(() => {
+    process.env.SAFETY_DISPATCH_WEBHOOK_URL = 'https://alerts.example.test';
+  });
+
   afterEach(() => {
+    delete process.env.SAFETY_DISPATCH_WEBHOOK_URL;
     global.fetch = originalFetch;
   });
 
@@ -89,7 +94,7 @@ describe('Automated Safety Beacon Timers (Dead-Man Switch)', () => {
     global.fetch = jest.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.body && typeof init.body === 'string') {
         const parsed = JSON.parse(init.body);
-        pushCalls.push({ title: parsed.title, body: parsed.body });
+        if (parsed.title) pushCalls.push({ title: parsed.title, body: parsed.body });
       }
       return new Response(JSON.stringify({ data: { status: 'ok' } }), { status: 200 });
     }) as typeof fetch;
@@ -125,6 +130,32 @@ describe('Automated Safety Beacon Timers (Dead-Man Switch)', () => {
     expect(dispatchPass.dispatchedTimers[0].status).toBe('dispatched');
     expect(dispatchPass.dispatchedTimers[0].dispatch_payload).toContain('28.59310, 77.21970');
     expect(dispatchPass.dispatchedTimers[0].dispatch_payload).toContain('https://maps.google.com/?q=28.5931,77.2197');
+  });
+
+  it.each(['missing', 'http', 'network', 'recovery'])('handles %s webhook delivery', async (scenario) => {
+    const keys: string[] = [];
+    if (scenario === 'missing') delete process.env.SAFETY_DISPATCH_WEBHOOK_URL;
+    global.fetch = async (url, init) => {
+      if (url !== 'https://alerts.example.test') return new Response();
+      keys.push(new Headers(init?.headers).get('Idempotency-Key')!);
+      if (scenario === 'network') throw new Error('offline');
+      return new Response(null, { status: scenario === 'recovery' && keys.length === 2 ? 202 : 503 });
+    };
+    const res = await request(app).post('/api/safety/timers')
+      .set('Authorization', `Bearer ${userToken}`).send({ duration_minutes: 5 });
+    const timer = res.body.timer;
+    const deadline = Date.parse(timer.grace_expires_at);
+    const first = await processOverdueSafetyTimers(new Date(deadline));
+    expect(first.dispatchedCount).toBe(0);
+    for (const offset of [1000, 30000, 60000, 90000]) {
+      await processOverdueSafetyTimers(new Date(deadline + offset));
+    }
+    const stored = await safetyTimersCollection().findOne({ id: timer.id });
+    const recovered = scenario === 'recovery';
+    expect(keys).toEqual(Array(scenario === 'missing' ? 0 : recovered ? 2 : 3).fill(timer.id));
+    expect(stored?.dispatch_failed).toBe(!recovered);
+    expect(stored?.status).toBe(recovered ? 'dispatched' : 'alerted');
+    expect(stored?.dispatched_at !== null).toBe(recovered);
   });
 
   it('auto-completes an invite-linked safety timer when the rendezvous is marked completed', async () => {
