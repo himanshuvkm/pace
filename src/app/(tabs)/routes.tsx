@@ -335,7 +335,7 @@ export default function RoutesScreen() {
                         style={({ pressed }) => [styles.exportBtn, pressed && styles.pressed]}
                       >
                         {exportingId === item.id ? (
-                          <ActivityIndicator size="small" color="#334155" />
+                          <ActivityIndicator size="small" color={colors.secondary} />
                         ) : (
                           <Text style={styles.exportBtnText}>Export GPX</Text>
                         )}
@@ -384,8 +384,8 @@ const makeStyles = (palette: typeof night) =>
       padding: 11,
     },
     bannerErr: {
-      backgroundColor: '#FEE2E2',
-      borderColor: '#FCA5A5',
+      backgroundColor: palette.mist,
+      borderColor: palette.line,
     },
     bannerText: {
       fontSize: 12,

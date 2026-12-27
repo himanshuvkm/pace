@@ -1,4 +1,4 @@
-import { pace as palette } from '@/constants/pace';
+import { night, pace as palette } from '@/constants/pace';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Radius } from '@/constants/theme';
@@ -17,7 +17,8 @@ export function ElevationProfileChart({
   elevationGainM,
   surfaceBreakdown,
 }: ElevationProfileChartProps) {
-  const { theme } = useRunMode();
+  const { theme, colors } = useRunMode();
+  const styles=colors===palette?lightStyles:darkStyles;
   const points = profile && profile.length >= 2 ? profile : [215, 218, 222, 220, 224, 219, 216];
   const minVal = Math.min(...points);
   const maxVal = Math.max(...points);
@@ -93,7 +94,7 @@ export function ElevationProfileChart({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (palette:typeof night)=>StyleSheet.create({
   container: {
     backgroundColor: palette.paper,
     borderRadius: 14,
@@ -186,3 +187,6 @@ const styles = StyleSheet.create({
     color: palette.secondary,
   },
 });
+
+const lightStyles=makeStyles(palette);
+const darkStyles=makeStyles(night);

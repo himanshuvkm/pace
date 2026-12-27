@@ -507,7 +507,7 @@ const makeStyles = (palette:typeof night)=>StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#FCA5A5',
-    backgroundColor: '#FFF5F5',
+    backgroundColor: palette.mist,
     padding: 18,
   },
   safetyHeader: {
@@ -525,11 +525,11 @@ const makeStyles = (palette:typeof night)=>StyleSheet.create({
   safetyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#991B1B',
+    color: palette.accent,
   },
   safetySubtitle: {
     fontSize: 12,
-    color: '#7F1D1D',
+    color: palette.secondary,
     marginTop: 4,
     lineHeight: 16,
   },

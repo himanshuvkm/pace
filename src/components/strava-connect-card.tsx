@@ -1,4 +1,4 @@
-import { pace as palette } from '@/constants/pace';
+import { night, pace as palette } from '@/constants/pace';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,6 +12,7 @@ import { makeRedirectUri, ResponseType, useAuthRequest } from 'expo-auth-session
 import { Radius } from '@/constants/theme';
 import { apiClient } from '@/api/client';
 import { useAuth } from '@/context/auth-context';
+import { useRunMode } from '@/context/mode-context';
 import type { StravaStats, User } from '@/types/auth';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -38,6 +39,8 @@ function formatPace(paceMinPerKm: number): string {
 
 export function StravaConnectCard() {
   const { user, refreshUser } = useAuth();
+  const { colors }=useRunMode();
+  const styles=colors===palette?lightStyles:darkStyles;
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -225,13 +228,13 @@ export function StravaConnectCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles=(palette:typeof night)=>StyleSheet.create({
   card: {
     marginTop: 16,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: palette.line,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     padding: 18,
   },
   headerRow: {
@@ -267,7 +270,7 @@ const styles = StyleSheet.create({
   },
   verifiedBox: {
     marginTop: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: palette.line,
@@ -297,7 +300,7 @@ const styles = StyleSheet.create({
   },
   metricCell: {
     width: '48%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.white,
     borderRadius: 10,
     padding: 10,
   },
@@ -373,3 +376,6 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
 });
+
+const lightStyles=makeStyles(palette);
+const darkStyles=makeStyles(night);
