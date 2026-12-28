@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Link } from 'expo-router';
 
 import { AuthShell, authColors } from '@/components/auth-shell';
-import { GoogleSignInButton } from '@/components/google-sign-in-button';
+// import { GoogleSignInButton } from '@/components/google-sign-in-button';
 import { useAuth } from '@/context/auth-context';
 
 type AuthFormProps = { mode: 'login' | 'register' };
@@ -200,12 +200,14 @@ export function AuthForm({ mode }: AuthFormProps) {
         )}
       </Pressable>
 
+      {/* Google OAuth is paused for login and registration.
       <View style={styles.separator}>
         <View style={styles.rule} />
         <Text style={styles.or}>or</Text>
         <View style={styles.rule} />
       </View>
       <GoogleSignInButton />
+      */}
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>
