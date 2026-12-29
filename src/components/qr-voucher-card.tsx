@@ -1,3 +1,4 @@
+import { svgDataUri } from '@/utils/svg';
 import { night, pace as palette } from '@/constants/pace';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -14,42 +15,29 @@ interface QrVoucherCardProps {
 }
 
 function QrMatrix({ value, size = 148 }: { value: string; size?: number }) {
-  const matrix = useMemo(() => {
-    const qr = QRCode.create(value, { errorCorrectionLevel: 'M' });
-    const count = qr.modules.size;
-    const rows: boolean[][] = [];
-    for (let r = 0; r < count; r += 1) {
-      const row: boolean[] = [];
-      for (let c = 0; c < count; c += 1) {
-        row.push(Boolean(qr.modules.get(r, c)));
+  // One image instead of mounting a separate native view for every QR module.
+  const { uri, side } = useMemo(() => {
+    const { modules } = QRCode.create(value, { errorCorrectionLevel: 'M' });
+    const count = modules.size;
+    const side = Math.max(1, Math.floor(size / count)) * (count + 8);
+    const rows: string[] = [];
+    for (let y = 0; y < count; y++) {
+      for (let x = 0; x < count;) {
+        if (!modules.get(y, x)) {
+          x++;
+          continue;
+        }
+        const start = x;
+        while (x < count && modules.get(y, x)) x++;
+        rows.push(`M${start + 4} ${y + 4}h${x - start}v1H${start + 4}Z`);
       }
-      rows.push(row);
     }
-    return { count, rows };
-  }, [value]);
-
-  const styles = lightStyles;
-  const cellSize = Math.max(1, Math.floor(size / matrix.count));
-  const actualSize = cellSize * matrix.count;
-
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${side * 3}" height="${side * 3}" viewBox="0 0 ${count + 8} ${count + 8}"><rect width="100%" height="100%" fill="white"/><path d="${rows.join('')}" fill="black"/></svg>`;
+    return { uri: svgDataUri(svg), side };
+  }, [value, size]);
   return (
-    <View style={[styles.qrFrame, { padding: cellSize * 4 }]}>
-      <View style={{ width: actualSize, height: actualSize }}>
-        {matrix.rows.map((row, rIdx) => (
-          <View key={rIdx} style={styles.qrRow}>
-            {row.map((dark, cIdx) => (
-              <View
-                key={cIdx}
-                style={{
-                  width: cellSize,
-                  height: cellSize,
-                  backgroundColor: dark ? '#000000' : '#FFFFFF',
-                }}
-              />
-            ))}
-          </View>
-        ))}
-      </View>
+    <View style={lightStyles.qrFrame}>
+      <Image source={uri} style={{ width: side, height: side }} cachePolicy="none" accessibilityLabel="Voucher QR code" />
     </View>
   );
 }
@@ -208,9 +196,6 @@ const makeStyles=(palette:typeof night)=>StyleSheet.create({
     borderColor: palette.line,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  qrRow: {
-    flexDirection: 'row',
   },
   codeLabel: {
     fontSize: 15,

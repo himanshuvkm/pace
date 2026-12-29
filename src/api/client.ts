@@ -60,12 +60,23 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
     headers.set('Authorization', `Bearer ${authToken}`);
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers
-  });
-
-  const data: unknown = await response.json().catch(() => ({}));
+  // Bound read-only loading states when a connection stalls. Callers can
+  // supply their own cancellation policy, and writes are never auto-retried.
+  const controller = !options.signal && (options.method ?? 'GET') === 'GET'
+    ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 45000) : null;
+  let response: Response;
+  let data: unknown;
+  try {
+    response = await fetch(url, { ...options, headers, signal: controller?.signal ?? options.signal });
+    data = await response.json().catch(() => ({}));
+    if (controller?.signal.aborted) throw new Error('Request timed out');
+  } catch (error) {
+    if (controller?.signal.aborted) throw new Error('The server took too long to respond. Please try again.');
+    throw error;
+  } finally {
+    if (timeout !== null) clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     const message = typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'

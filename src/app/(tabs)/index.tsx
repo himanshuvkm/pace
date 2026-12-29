@@ -1,6 +1,6 @@
 import { BlockRunner } from '@/components/block-runner';
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, FlatList, Modal, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, FlatList, KeyboardAvoidingView, Modal, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import Icon from '@expo/vector-icons/MaterialIcons';
@@ -265,6 +265,7 @@ export default function DiscoverScreen() {
   );
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.paper }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       {view === 'map' ? (
         <>
           <ScrollView
@@ -393,6 +394,7 @@ export default function DiscoverScreen() {
           )}
         />
       )}
+      </KeyboardAvoidingView>
       <Modal
         visible={!!profile}
         animationType="slide"
@@ -400,7 +402,8 @@ export default function DiscoverScreen() {
         onRequestClose={() => setProfile(null)}
       >
         <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }}>
-          <ScrollView contentContainerStyle={{ padding: 16 }}>
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }}>
             <Pressable onPress={() => setProfile(null)} style={{ minHeight: 44 }}>
               <Text style={label}>Close</Text>
             </Pressable>
@@ -415,6 +418,7 @@ export default function DiscoverScreen() {
               />
             )}
           </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
       {invite && (

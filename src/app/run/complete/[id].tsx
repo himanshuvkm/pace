@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  KeyboardAvoidingView,
   TextInput,
   View,
 } from 'react-native';
@@ -116,7 +117,7 @@ export default function CompleteRunScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <View>
@@ -141,7 +142,7 @@ export default function CompleteRunScreen() {
           </Pressable>
         </View>
       ) : summary ? (
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}>
           {/* Run Recap Card */}
           <View style={styles.recapCard}>
             <View style={styles.recapTopRow}>
@@ -333,7 +334,7 @@ export default function CompleteRunScreen() {
           {again&&summary.partner&&<SendInviteModal visible runner={summary.partner} previous={summary.invite} initialMeetingSpot={summary.invite.meeting_spot_name} initialDistanceKm={summary.invite.planned_distance_km} onClose={()=>setAgain(false)} onSuccess={()=>router.replace('/invites')}/>}
         </ScrollView>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -5,6 +5,7 @@ import { apiClient } from '@/api/client';
 import { clockTime } from '@/components/runner-card';
 import { useState } from 'react';
 import {
+  KeyboardAvoidingView,
   TextInput,
   ActivityIndicator,
   Pressable,
@@ -108,6 +109,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.page} edges={['top']}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
         style={styles.page}
         contentContainerStyle={styles.content}
@@ -314,6 +316,7 @@ export default function OnboardingScreen() {
           )}
         </Pressable>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

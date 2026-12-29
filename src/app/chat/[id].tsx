@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -40,12 +41,25 @@ export default function ChatScreen() {
   const { coords } = useUserLocation();
 
   const [invite, setInvite] = useState<RendezvousContract | null>(null);
-  const [inputText, setInputText] = useState('');
+  const [keyboardOpen, setKeyboardOpen] = useState(() => Keyboard.isVisible());
+  const followMessages = useRef(true);
+  const scrollToLatest = () => {
+    if (followMessages.current) flatListRef.current?.scrollToEnd({ animated: false });
+  };
+
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   const [checkingIn, setCheckingIn] = useState(false);
   const [beaconVisible, setBeaconVisible] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
-  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
 
   // Hook up real-time WebSockets
   const {
@@ -74,30 +88,19 @@ export default function ChatScreen() {
       }
     }
     void load();
-    markAsRead();
+
     return () => {
       cancelled = true;
     };
-  }, [id, markAsRead]);
+  }, [id]);
 
-  // Handle typing input with debounce
-  const handleInputChange = (text: string) => {
-    setInputText(text);
+  useEffect(() => {
+    if (isConnected) markAsRead();
+  }, [isConnected, markAsRead]);
 
-    sendTyping(true);
-    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    typingTimerRef.current = setTimeout(() => {
-      sendTyping(false);
-    }, 2000);
-  };
-
-  const handleSend = async (contentToSend?: string) => {
-    const text = (contentToSend ?? inputText).trim();
-    if (!text || !id) return;
-
-    if (!contentToSend) setInputText('');
-    sendTyping(false);
-    await sendMessage(text);
+  const handleSend = (text: string) => {
+    followMessages.current = true;
+    return sendMessage(text);
   };
 
   const handleShareLocation = async () => {
@@ -140,7 +143,7 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       {/* Chat Navigation Header */}
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.backBtn}>
@@ -167,7 +170,7 @@ export default function ChatScreen() {
       </View>
 
       {/* Pinned Rendezvous Summary Banner */}
-      {invite ? (
+      {invite && !keyboardOpen ? (
         <View style={[styles.contractBanner, { borderColor: theme.light }]}>
           <View style={styles.bannerRow}>
             <View style={styles.bannerInfoCol}>
@@ -229,7 +232,15 @@ export default function ChatScreen() {
           data={messages}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.messageList}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onLayout={scrollToLatest}
+          onContentSizeChange={scrollToLatest}
+          onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
+            followMessages.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 80;
+          }}
+          scrollEventThrottle={64}
           renderItem={({ item }) => {
             const isMe = item.sender_id === user?.id;
             let timeStr = item.sent_at;
@@ -316,6 +327,7 @@ export default function ChatScreen() {
 
         <FlatList
           horizontal
+          keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
           data={QUICK_PROMPTS}
           keyExtractor={(item) => item}
@@ -331,27 +343,12 @@ export default function ChatScreen() {
       </View>
 
       {/* Input Bar */}
-      <View style={styles.inputBar}>
-        <TextInput
-          style={styles.input}
-          value={inputText}
-          onChangeText={handleInputChange}
-          placeholder="Type a message..."
-          placeholderTextColor="#94A3B8"
-          multiline
-        />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => handleSend()}
-          disabled={!inputText.trim()}
-          style={[
-            styles.sendBtn,
-            { backgroundColor: theme.primary },
-            !inputText.trim() && styles.sendBtnDisabled,
-          ]}>
-          <Text style={styles.sendBtnText}>↑</Text>
-        </Pressable>
-      </View>
+      <MessageComposer
+        bottom={keyboardOpen ? 0 : insets.bottom}
+        primary={theme.primary}
+        onSend={handleSend}
+        sendTyping={sendTyping}
+      />
 
       {/* Safety Beacon Modal */}
       {invite ? (
@@ -367,6 +364,70 @@ export default function ChatScreen() {
         />
       ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+// Keep text edits local so typing does not render the entire message history.
+function MessageComposer({ bottom, primary, onSend, sendTyping }: {
+  bottom: number;
+  primary: string;
+  onSend: (text: string) => Promise<void>;
+  sendTyping: (active: boolean) => void;
+}) {
+  const [inputText, setInputText] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  function stopTyping() {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    sendTyping(false);
+  }
+
+  function handleInputChange(text: string) {
+    setInputText(text);
+    if (!text.trim()) return stopTyping();
+    if (timer.current) clearTimeout(timer.current);
+    else sendTyping(true);
+    timer.current = setTimeout(stopTyping, 2000);
+  }
+
+  function submit() {
+    const text = inputText.trim();
+    if (!text) return;
+    stopTyping();
+    setInputText('');
+    void onSend(text);
+  }
+
+  return (
+      <View style={[styles.inputBar, { paddingBottom: Math.max(8, bottom) }]}>
+        <TextInput
+          style={styles.input}
+          value={inputText}
+          onChangeText={handleInputChange}
+          placeholder="Type a message..."
+          placeholderTextColor="#94A3B8"
+          onBlur={stopTyping}
+          multiline
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          onPress={submit}
+          disabled={!inputText.trim()}
+          style={[
+            styles.sendBtn,
+            { backgroundColor: primary },
+            !inputText.trim() && styles.sendBtnDisabled,
+          ]}>
+          <Text style={styles.sendBtnText}>↑</Text>
+        </Pressable>
+      </View>
+
   );
 }
 
@@ -645,7 +706,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   inputBar: {
-    marginBottom: 6,
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 12,

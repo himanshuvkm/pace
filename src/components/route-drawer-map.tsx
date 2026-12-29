@@ -1,12 +1,13 @@
+import { StreetMap } from './street-map';
 import { pace as palette } from '@/constants/pace';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { RouteWaypoint } from '@/types/route';
 import { useRunMode } from '@/context/mode-context';
 
 export interface RouteDrawerMapProps {
-  expanded?:boolean;
+  expanded?: boolean;
   centerLat: number;
   centerLng: number;
   waypoints: RouteWaypoint[];
@@ -14,7 +15,8 @@ export interface RouteDrawerMapProps {
 }
 
 export function RouteDrawerMap({
-  expanded,centerLat,
+  expanded,
+  centerLat,
   centerLng,
   waypoints,
   onAddWaypoint,
@@ -22,44 +24,60 @@ export function RouteDrawerMap({
   const { theme } = useRunMode();
 
   return (
-    <View style={[styles.container,expanded&&{flex:1}]}>
-      <MapView
-        style={styles.map}
-        initialRegion={{
-          latitude: centerLat,
-          longitude: centerLng,
-          latitudeDelta: 0.025,
-          longitudeDelta: 0.025,
-        }}
-        onPress={(e) => {
-          const { latitude, longitude } = e.nativeEvent.coordinate;
-          onAddWaypoint(latitude, longitude);
-        }}>
-        {waypoints.length >= 2 ? (
-          <Polyline
-            coordinates={waypoints.map((wp) => ({ latitude: wp.lat, longitude: wp.lng }))}
-            strokeColor={theme.primary}
-            strokeWidth={4}
-          />
-        ) : null}
+    <View style={[styles.container, expanded && { flex: 1 }]}>
+      {Platform.OS === 'android' ? (
+        <StreetMap
+          mode="route"
+          center={[centerLat, centerLng]}
+          points={waypoints.map((p) => [p.lat, p.lng])}
+          onMove={onAddWaypoint}
+        />
+      ) : (
+        <MapView
+          style={styles.map}
+          initialRegion={{
+            latitude: centerLat,
+            longitude: centerLng,
+            latitudeDelta: 0.025,
+            longitudeDelta: 0.025,
+          }}
+          onPress={(e) => {
+            const { latitude, longitude } = e.nativeEvent.coordinate;
+            onAddWaypoint(latitude, longitude);
+          }}
+        >
+          {waypoints.length >= 2 ? (
+            <Polyline
+              coordinates={waypoints.map((wp) => ({ latitude: wp.lat, longitude: wp.lng }))}
+              strokeColor={theme.primary}
+              strokeWidth={4}
+            />
+          ) : null}
 
-        {waypoints.map((wp, idx) => (
-          <Marker
-            key={`${idx}-${wp.lat}-${wp.lng}`}
-            coordinate={{ latitude: wp.lat, longitude: wp.lng }}>
-            <View
-              style={[
-                styles.wpDot,
-                {
-                  backgroundColor:
-                    idx === 0 ? '#10B981' : idx === waypoints.length - 1 ? '#EF4444' : theme.primary,
-                },
-              ]}>
-              <Text style={styles.wpNum}>{idx + 1}</Text>
-            </View>
-          </Marker>
-        ))}
-      </MapView>
+          {waypoints.map((wp, idx) => (
+            <Marker
+              key={`${idx}-${wp.lat}-${wp.lng}`}
+              coordinate={{ latitude: wp.lat, longitude: wp.lng }}
+            >
+              <View
+                style={[
+                  styles.wpDot,
+                  {
+                    backgroundColor:
+                      idx === 0
+                        ? '#10B981'
+                        : idx === waypoints.length - 1
+                          ? '#EF4444'
+                          : theme.primary,
+                  },
+                ]}
+              >
+                <Text style={styles.wpNum}>{idx + 1}</Text>
+              </View>
+            </Marker>
+          ))}
+        </MapView>
+      )}
 
       <View style={styles.hintPill}>
         <Text style={styles.hintText}>

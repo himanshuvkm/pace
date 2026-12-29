@@ -21,7 +21,7 @@ function Navigation() {
   const segments = useSegments();
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || (!ready && !fontError)) return;
     const inAuth = segments[0] === '(auth)';
     const currentAuthRoute = segments[1];
     if (!token || !user) {
@@ -31,7 +31,7 @@ function Navigation() {
     } else if (inAuth) {
       router.replace('/(tabs)');
     }
-  }, [isLoading, token, user, segments, router]);
+  }, [isLoading, ready, fontError, token, user, segments, router]);
 
   if (isLoading || (!ready && !fontError)) {
     return <View style={styles.loading}><Wordmark /></View>;

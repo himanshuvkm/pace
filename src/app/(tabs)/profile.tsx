@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  KeyboardAvoidingView,
   TextInput,
   View,
 } from 'react-native';
@@ -207,9 +208,9 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={styles.page}>
+    <KeyboardAvoidingView behavior="padding" style={styles.page}>
       <TabHeader title="Profile" />
-      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.page} contentContainerStyle={styles.content}>
 
       {/* Main Profile Card */}
       <View style={styles.card}>
@@ -431,7 +432,7 @@ export default function ProfileScreen() {
         onTimerUpdated={setActiveTimer}
       />
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

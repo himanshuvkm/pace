@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  KeyboardAvoidingView,
   TextInput,
   View,
   ActivityIndicator,
@@ -152,7 +153,7 @@ export function SendInviteModal({
   return (
     <>
       <Modal visible={visible} onRequestClose={onClose} animationType="slide" transparent>
-        <View style={[styles.overlay, { paddingTop: insets.top }]}>
+        <KeyboardAvoidingView behavior="padding" style={[styles.overlay, { paddingTop: insets.top }]}>
           <View style={styles.sheet}>
             {/* Header */}
             <View style={styles.header}>
@@ -169,7 +170,7 @@ export function SendInviteModal({
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} showsVerticalScrollIndicator={false}>
               {/* 1. Target Date */}
               <Text style={styles.label}>Day</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
@@ -359,7 +360,7 @@ export function SendInviteModal({
               )}
             </Pressable>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Map Picker Modal */}

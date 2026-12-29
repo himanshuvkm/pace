@@ -112,6 +112,22 @@ The server test command prepares a MongoDB binary before running Jest. The first
 
 **App.** Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS API origin in the production build environment. Run `npm run check:api` with the same value before exporting web or publishing updates. Production EAS builds run this check automatically. It requires a successful `/ready` response with a healthy persistent database. The [EAS configuration](eas.json) defines development, preview, and production profiles. The development profile targets an Android APK or the iOS Simulator.
 
+### Android preview updates
+
+Install a preview APK built with Expo Updates once. For compatible JavaScript and asset changes, run the checks below before publishing to preview testers. Set the same public API origin locally and in the Expo preview environment. The Expo Update command reads the selected environment separately from the build profile.
+
+```sh
+npx expo lint
+npx tsc --noEmit
+node --test scripts/*.test.js
+npm run check:api
+npx eas-cli@latest update --channel preview --environment preview --platform android --message "Describe the change"
+```
+
+Open Pace online to download the update, then close and reopen it to apply it. The fingerprint policy separates incompatible native runtimes. Build a new APK when changing native dependencies, permissions or other native configuration.
+
+Android discovery, meeting selection and route drawing use Leaflet with OpenStreetMap tiles. The install script bundles Leaflet locally. Set `CHROME_BIN` to a Chromium executable to run the map interaction test on systems without `google-chrome-stable`. On a physical phone, check map loading, drag the center pin, select a runner, choose a meeting spot and add two route points. Confirm that the routes list renders the path.
+
 ## License
 
 Pace is distributed under the [MIT License](LICENSE).

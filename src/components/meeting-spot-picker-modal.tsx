@@ -1,11 +1,14 @@
+import { StreetMap } from './street-map';
 import { pace as palette } from '@/constants/pace';
 import React, { useState, useRef, useCallback } from 'react';
 import {
   Modal,
   Pressable,
   ScrollView,
+  Platform,
   StyleSheet,
   Text,
+  KeyboardAvoidingView,
   TextInput,
   View,
   ActivityIndicator,
@@ -52,9 +55,7 @@ export function MeetingSpotPickerModal({
     lat: initialSpot?.lat || 28.598,
     lng: initialSpot?.lng || 77.198,
   });
-  const [spotName, setSpotName] = useState<string>(
-    initialSpot?.name || 'Gate 2, Nehru Park'
-  );
+  const [spotName, setSpotName] = useState<string>(initialSpot?.name || 'Gate 2, Nehru Park');
   const [geocoding, setGeocoding] = useState<boolean>(false);
 
   const reverseGeocode = useCallback(async (lat: number, lng: number) => {
@@ -90,7 +91,7 @@ export function MeetingSpotPickerModal({
         latitudeDelta: 0.015,
         longitudeDelta: 0.015,
       },
-      500
+      500,
     );
   };
 
@@ -104,15 +105,13 @@ export function MeetingSpotPickerModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={[styles.overlay, { paddingTop: insets.top }]}>
-        <View style={styles.card}>
+    <Modal onRequestClose={onClose} visible={visible} animationType="slide" transparent>
+      <KeyboardAvoidingView behavior="padding" style={[styles.overlay, { paddingTop: insets.top }]}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.card} contentContainerStyle={{ padding: 20 }}>
           {/* Header */}
           <View style={styles.header}>
             <View>
-              <Text style={[styles.kicker, { color: theme.primary }]}>
-                INTERACTIVE SPOT PICKER
-              </Text>
+              <Text style={[styles.kicker, { color: theme.primary }]}>INTERACTIVE SPOT PICKER</Text>
               <Text style={styles.title}>Meeting spot</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
@@ -122,33 +121,46 @@ export function MeetingSpotPickerModal({
 
           {/* Map Preview */}
           <View style={styles.mapContainer}>
-            <MapView
-              ref={mapRef}
-              style={styles.map}
-              initialRegion={{
-                latitude: coords.lat,
-                longitude: coords.lng,
-                latitudeDelta: 0.02,
-                longitudeDelta: 0.02,
-              }}
-              onPress={(e) => {
-                const { latitude, longitude } = e.nativeEvent.coordinate;
-                setCoords({ lat: latitude, lng: longitude });
-                void reverseGeocode(latitude, longitude);
-              }}>
-              <Marker
-                coordinate={{ latitude: coords.lat, longitude: coords.lng }}
-                draggable
-                onDragEnd={(e) => {
+            {Platform.OS === 'android' ? (
+              <StreetMap
+                mode="meeting"
+                center={[coords.lat, coords.lng]}
+                onMove={(lat, lng) => {
+                  setCoords({ lat, lng });
+                  void reverseGeocode(lat, lng);
+                }}
+              />
+            ) : (
+              <MapView
+                ref={mapRef}
+                style={styles.map}
+                initialRegion={{
+                  latitude: coords.lat,
+                  longitude: coords.lng,
+                  latitudeDelta: 0.02,
+                  longitudeDelta: 0.02,
+                }}
+                onPress={(e) => {
                   const { latitude, longitude } = e.nativeEvent.coordinate;
                   setCoords({ lat: latitude, lng: longitude });
                   void reverseGeocode(latitude, longitude);
-                }}>
-                <View style={[styles.markerPin, { backgroundColor: theme.primary }]}>
-                  <Text style={styles.markerText}></Text>
-                </View>
-              </Marker>
-            </MapView>
+                }}
+              >
+                <Marker
+                  coordinate={{ latitude: coords.lat, longitude: coords.lng }}
+                  draggable
+                  onDragEnd={(e) => {
+                    const { latitude, longitude } = e.nativeEvent.coordinate;
+                    setCoords({ lat: latitude, lng: longitude });
+                    void reverseGeocode(latitude, longitude);
+                  }}
+                >
+                  <View style={[styles.markerPin, { backgroundColor: theme.primary }]}>
+                    <Text style={styles.markerText}></Text>
+                  </View>
+                </Marker>
+              </MapView>
+            )}
             <View style={styles.dragHintBadge}>
               <Text style={styles.dragHintText}>
                 {geocoding ? 'Reverse geocoding...' : 'Tap map or drag pin to position'}
@@ -167,7 +179,9 @@ export function MeetingSpotPickerModal({
                 placeholder="Name this meeting spot..."
                 placeholderTextColor="#94A3B8"
               />
-              {geocoding && <ActivityIndicator style={styles.inputSpinner} size="small" color={theme.primary} />}
+              {geocoding && (
+                <ActivityIndicator style={styles.inputSpinner} size="small" color={theme.primary} />
+              )}
             </View>
             <Text style={styles.coordsText}>
               Coordinates: {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
@@ -186,7 +200,8 @@ export function MeetingSpotPickerModal({
                   style={[
                     styles.presetPill,
                     isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
-                  ]}>
+                  ]}
+                >
                   <Text style={[styles.presetPillText, isSelected && styles.selectedPillText]}>
                     {preset.name}
                   </Text>
@@ -199,11 +214,12 @@ export function MeetingSpotPickerModal({
           <Pressable
             accessibilityRole="button"
             onPress={handleConfirm}
-            style={[styles.confirmBtn, { backgroundColor: theme.primary }]}>
+            style={[styles.confirmBtn, { backgroundColor: theme.primary }]}
+          >
             <Text style={styles.confirmBtnText}>Confirm Meeting Spot</Text>
           </Pressable>
-        </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -218,7 +234,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    padding: 20,
+    flexGrow: 0,
     maxHeight: '92%',
   },
   header: {

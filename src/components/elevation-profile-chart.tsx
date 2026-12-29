@@ -19,9 +19,11 @@ export function ElevationProfileChart({
 }: ElevationProfileChartProps) {
   const { theme, colors } = useRunMode();
   const styles=colors===palette?lightStyles:darkStyles;
-  const points = profile && profile.length >= 2 ? profile : [215, 218, 222, 220, 224, 219, 216];
-  const minVal = Math.min(...points);
-  const maxVal = Math.max(...points);
+  const samples = profile && profile.length >= 2 ? profile : [215, 218, 222, 220, 224, 219, 216];
+  const points = samples.length <= 80 ? samples : Array.from({ length: 80 }, (_, i) =>
+    samples[Math.round(i * (samples.length - 1) / 79)]);
+  const minVal = samples.reduce((low, v) => Math.min(low, v), Infinity);
+  const maxVal = samples.reduce((high, v) => Math.max(high, v), -Infinity);
   const span = Math.max(1, maxVal - minVal);
 
   const roadPct = surfaceBreakdown?.road_pct ?? 70;

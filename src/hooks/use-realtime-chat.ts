@@ -3,6 +3,11 @@ import { useAuth } from '@/context/auth-context';
 import { apiClient, getWsBaseUrl } from '@/api/client';
 import { ChatMessage } from '@/types/chat';
 
+function confirmMessage(messages: ChatMessage[], tempId: string, confirmed: ChatMessage) {
+  if (messages.some(m => m.id === confirmed.id)) return messages.filter(m => m.id !== tempId);
+  return messages.map(m => m.id === tempId ? confirmed : m);
+}
+
 interface UseRealtimeChatOptions {
   inviteId: string | undefined;
 }
@@ -20,10 +25,12 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
   const [isConnected, setIsConnected] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState<TypingStatus | null>(null);
 
+  const userId = user?.id;
   const socketRef = useRef<WebSocket | null>(null);
 
   // Manage history and WebSocket lifecycle
   useEffect(() => {
+    if (!inviteId || !token) return;
     let isMounted = true;
     let cancelled = false;
 
@@ -32,7 +39,11 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
       try {
         const res = await apiClient<{ messages: ChatMessage[] }>(`/api/chats/${inviteId}`);
         if (!cancelled) {
-          setMessages(res.messages || []);
+          // A WebSocket message or optimistic send can arrive before history.
+          const history = res.messages ?? [];
+          const ids = new Set(history.map(message => message.id));
+          setMessages(current => [...history, ...current.filter(message =>
+            message.invite_id === inviteId && !ids.has(message.id))]);
         }
       } catch {
         // Graceful fallback
@@ -44,8 +55,6 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
     }
 
     void loadHistory();
-
-    if (!inviteId || !token) return;
 
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,8 +81,8 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
               const tempId: string | undefined = data.tempId;
 
               setMessages((prev) => {
-                if (tempId && prev.some((m) => m.id === tempId)) {
-                  return prev.map((m) => (m.id === tempId ? newMsg : m));
+                if (tempId && newMsg.sender_id === userId && prev.some((m) => m.id === tempId)) {
+                  return confirmMessage(prev, tempId, newMsg);
                 }
                 if (prev.some((m) => m.id === newMsg.id)) {
                   return prev;
@@ -81,7 +90,7 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
                 return [...prev, newMsg];
               });
             } else if (data.type === 'user_typing') {
-              if (data.userId !== user?.id) {
+              if (data.userId !== userId) {
                 setPartnerTyping(data.isTyping ? { isTyping: true, name: data.name } : null);
               }
             }
@@ -122,7 +131,7 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
         socketRef.current = null;
       }
     };
-  }, [inviteId, token, user]);
+  }, [inviteId, token, userId]);
 
   // Send message (WebSocket with optimistic update & REST fallback)
   const sendMessage = useCallback(
@@ -158,7 +167,7 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
           method: 'POST',
           body: JSON.stringify({ content: text }),
         });
-        setMessages((prev) => prev.map((m) => (m.id === tempId ? res.message : m)));
+        setMessages((prev) => confirmMessage(prev, tempId, res.message));
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
       }
@@ -208,7 +217,7 @@ export function useRealtimeChat({ inviteId }: UseRealtimeChatOptions) {
           method: 'POST',
           body: JSON.stringify({ content }),
         });
-        setMessages((prev) => prev.map((m) => (m.id === tempId ? res.message : m)));
+        setMessages((prev) => confirmMessage(prev, tempId, res.message));
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
       }

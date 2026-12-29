@@ -68,11 +68,31 @@
           "cameraPermission": "PACE uses your camera so you can take an athletic passport profile photo."
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "adf03bdf-1379-429c-ae37-fe9bb8ead881"
+      }
+    },
+    "owner": "himanshuvkm",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/adf03bdf-1379-429c-ae37-fe9bb8ead881"
     }
   }
 }

@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  KeyboardAvoidingView,
   TextInput,
   View,
 } from 'react-native';
@@ -114,7 +115,7 @@ export default function CreateRouteScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.container, { paddingTop: insets.top }]}>
       {/* Top Bar */}
       <View style={styles.header}>
         <View>
@@ -126,7 +127,7 @@ export default function CreateRouteScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}>
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <Modal visible={expanded} onRequestClose={()=>setExpanded(false)}>
@@ -141,13 +142,13 @@ export default function CreateRouteScreen() {
           </View>
         </Modal>
         <Pressable onPress={()=>setExpanded(true)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:theme.primary,fontFamily:'Outfit_600SemiBold'}}>Open full-screen map ↗</Text></Pressable>
-        <RouteDrawerMap
+        {!expanded && <RouteDrawerMap
           key={mapVersion}
           centerLat={coords.lat}
           centerLng={coords.lng}
           waypoints={waypoints}
           onAddWaypoint={handleAddWaypoint}
-        />
+        />}
 
         {waypoints.length === 0 && (
           <View>
@@ -271,7 +272,7 @@ export default function CreateRouteScreen() {
           )}
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

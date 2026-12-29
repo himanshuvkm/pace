@@ -161,6 +161,7 @@ Emergency Contact: ${emergencyPhone}`;
       return;
     }
 
+    let checking = false;
     const tick = setInterval(() => {
       const current = Date.now();
       setNowMs(current);
@@ -171,7 +172,9 @@ Emergency Contact: ${emergencyPhone}`;
         (activeTimer.status === 'active' && current >= expiresMs) ||
         (activeTimer.status === 'alerted' && current >= graceMs)
       ) {
-        void fetchActiveTimer();
+        if (checking) return;
+        checking = true;
+        void fetchActiveTimer().finally(() => { checking = false; });
       }
     }, 1000);
 
