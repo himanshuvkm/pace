@@ -1,132 +1,185 @@
-# Pace
+<p align="center">
+  <img src="assets/images/pace/mark.png" width="104" alt="Pace logo">
+</p>
 
-Pace helps runners find training partners, explore routes, and plan runs together. Runners can set up a profile, send invitations, coordinate in real-time chat, and review completed runs.
+<h1 align="center">Pace</h1>
 
-The mobile app uses **React Native, Expo SDK 58, and Expo Router**. A **TypeScript** server handles HTTP requests through Express, delivers live updates over WebSockets, and stores data in MongoDB.
+<p align="center">
+  Find a running partner, agree on a route, and meet for a run.
+</p>
 
-[Local setup](#local-setup) · [Configuration](#configuration) · [Project structure](#project-structure) · [Development checks](#development-checks) · [Deployment](#deployment)
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#testing">Testing</a> ·
+  <a href="#deployment">Deployment</a>
+</p>
 
-## Local setup
+Pace is a mobile app for runners who want company on their next run. A runner can filter nearby profiles by pace and availability, invite someone to a specific meeting spot, and use the same conversation to coordinate arrival.
 
-Use Node.js 24.3 or later in the 24.x series, npm, and a running MongoDB instance. You can use a local database or a hosted MongoDB connection. Email and password sign-in works without Google or Strava credentials.
+## What runners can do
 
-Run the following commands from the repository root. The app and server have separate lockfiles.
+| Feature | Workflow |
+| --- | --- |
+| Discover | Browse nearby runners in a feed or on a map. Filter by pace, distance, preferred time, and Strava verification. |
+| Routes | Draw a route, import or export a GPX file, and inspect distance, surface, and elevation. |
+| Invitations | Propose a date, start time, meeting spot, distance, and post-run plan. |
+| Chat | Exchange messages, share a location pin, open directions, and check in on arrival. |
+| After the run | Review a partner, give endorsements, plan another run, and view available café vouchers. |
 
-### 1. Install dependencies and prepare the environment
+Pace also supports timed safety check-ins. Automatic alerts depend on a configured delivery service and an emergency contact. See [alert delivery](#alert-delivery) before enabling this feature.
+
+## Quickstart
+
+Use Node.js 24.3 or later in the 24.x series and npm. The app and API have separate lockfiles. Run the commands below from the repository root.
+
+### 1. Install dependencies
 
 ```sh
+git clone https://github.com/himanshuvkm/pace.git
+cd pace
 npm ci
 npm --prefix server ci
 cp -n .env.example .env
 cp -n server/.env.example server/.env
 ```
 
-Generate a private signing secret with Node.js.
+The root install bundles Leaflet for Android. If you skipped install scripts, run `npm run postinstall` before starting Expo.
+
+### 2. Configure the API
+
+Generate a signing secret and paste the result into `JWT_SECRET` in `server/.env`. The API rejects the example value and secrets shorter than 32 characters.
 
 ```sh
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-Paste the output into `JWT_SECRET` in `server/.env`. The API rejects the example value and secrets shorter than 32 characters.
+Choose a database in `server/.env`.
 
-The default database is `pace` at `mongodb://127.0.0.1:27017/pace`. If you use a hosted database, set `MONGODB_URI` and `MONGODB_DB_NAME` in `server/.env` before starting the API.
+| Setup | Settings |
+| --- | --- |
+| Disposable demo | Set `MONGODB_URI=memory://` and `SEED_DEMO_DATA=true`. Data is lost when the process exits. The first run may download MongoDB. |
+| Local MongoDB | Start MongoDB and use `MONGODB_URI=mongodb://127.0.0.1:27017/pace`. |
+| Hosted MongoDB | Set `MONGODB_URI` to your connection string and `MONGODB_DB_NAME` to the database name. |
 
-### 2. Start the API
+Demo data adds sample runners, routes, and café offers. Seeding is disabled in production.
+
+### 3. Start the server and app
+
+In the first terminal, start the API and WebSocket server.
 
 ```sh
 npm --prefix server run dev
 ```
 
-The server initializes MongoDB and starts HTTP and WebSocket listeners on port `4000`. Leave this terminal running. To load sample runners, routes, and café offers locally, set `SEED_DEMO_DATA=true` in `server/.env`. Production ignores this flag. Existing records are preserved.
-
-### 3. Verify the connection and start the app
-
-In a second terminal, check that the API can reach MongoDB, then start Expo.
+In a second terminal, verify database readiness and start Expo.
 
 ```sh
 curl --fail http://localhost:4000/ready
 npx expo start
 ```
 
-Open the app on a device or emulator, create an account with an email address and password, and complete your running profile.
+Look for `"status":"ready"` and `"ok":true` in the response. Open the app on a device or emulator, register with an email address and password, and complete your running profile. No OAuth credentials are required for this flow.
 
 ## Configuration
 
-The [app environment template](.env.example) contains public client settings. Keep signing keys, database credentials, and OAuth secrets in the [server environment](server/.env.example). Values prefixed with `EXPO_PUBLIC_` are visible in the app bundle.
+The [app template](.env.example) contains public settings. Values prefixed with `EXPO_PUBLIC_` are embedded in the app. Keep database credentials, signing secrets, and OAuth secrets in the [server environment](server/.env.example).
 
-### Connecting to the API
+### API connection
 
-Leave `EXPO_PUBLIC_API_URL` empty for local development. The [API client](src/api/client.ts) uses the Expo development host on native devices and `http://localhost:4000` on web. WebSocket connections use the same host.
+| Target | `EXPO_PUBLIC_API_URL` |
+| --- | --- |
+| Local development | Leave empty to use the Expo host on native devices or `http://localhost:4000` on web. |
+| Physical phone with an explicit host | Use the computer's LAN address, for example `http://192.168.1.10:4000`. |
+| Preview or production | Use a public HTTPS origin such as `https://api.example.com`. Omit paths, query strings, and credentials. |
 
-If the readiness check passes on your computer but the app cannot connect on your phone, open `http://<computer-lan-ip>:4000/ready` in the phone's browser. Check that both devices share a network and that the firewall allows traffic to port `4000`. Once the address works, you can set it explicitly in the root `.env` without the `/ready` path.
-
-```dotenv
-EXPO_PUBLIC_API_URL=http://192.168.1.10:4000
-```
-
-Replace the example IP with your computer's LAN address. If you change `PORT` in `server/.env`, include the new port in the app URL.
+WebSockets use the same host. If the phone cannot connect, open `http://<computer-lan-ip>:4000/ready` in its browser. Check the shared Wi-Fi network, the firewall, and the server's `PORT` setting. Restart Expo after changing the app environment.
 
 ### Optional integrations
 
-| Feature | App setting in `.env` | Server setting in `server/.env` |
+| Integration | App configuration | Server configuration |
 | --- | --- | --- |
-| Google sign-in | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | `GOOGLE_CLIENT_IDS` accepts a comma-separated list of client IDs |
-| Strava activity sync | `EXPO_PUBLIC_STRAVA_CLIENT_ID` | `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` |
-| Password reset emails | None | `PASSWORD_RESET_WEBHOOK_URL` points to an HTTPS email delivery handler |
-| Safety timer alerts | None | `SAFETY_DISPATCH_WEBHOOK_URL` receives alerts for unacknowledged timers |
+| Strava activity sync | `EXPO_PUBLIC_STRAVA_CLIENT_ID` | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` |
+| Password reset | No additional setting | `PASSWORD_RESET_WEBHOOK_URL` for an HTTPS email handler |
+| Safety timers | Emergency contact in the runner's profile | `SAFETY_DISPATCH_WEBHOOK_URL` for an HTTPS alert handler |
+| Google sign-in | Platform client IDs in the app template | Comma-separated client IDs in `GOOGLE_CLIENT_IDS` |
 
-For Google sign-in, create the platform clients in the same Google Cloud project. Use a development build with the app's `pace` URL scheme to test the OAuth redirect. Expo Go cannot complete this redirect.
+Google sign-in is currently hidden in the [authentication form](src/components/auth-form.tsx). To restore it, enable the component, configure platform clients in the same Google Cloud project, and test the `pace` redirect in a development build.
 
-## Project structure
+## Architecture
 
-| Directory | Responsibility |
+The **Expo SDK 58** app uses React Native, TypeScript, and Expo Router. The **Express 5** API persists records in MongoDB. Chat loads history over HTTP and receives live events over WebSockets.
+
+| Location | Responsibility |
 | --- | --- |
-| [src/app](src/app/) | Expo Router screens and layouts for authentication, tabs, chat, routes, and runs |
-| [src/api](src/api/) | API requests, authentication headers, and connection URLs |
-| [src/components](src/components/) | Shared UI, including elevation charts and integration cards |
-| [src/context](src/context/) | Shared application state |
-| [server/src/routes](server/src/routes/) | Express endpoints |
-| [server/src/services](server/src/services/) | Business logic and external integrations |
-| [server/src/db](server/src/db/) | MongoDB initialization and seed data |
-| [server/src/ws](server/src/ws/) | WebSocket connections and events |
-| [server/tests](server/tests/) | API tests |
+| [src/app](src/app/) | File-based navigation, authentication, tabs, chat, and run screens |
+| [src/components](src/components/) | Shared UI, platform-specific maps, profiles, and invitations |
+| [src/hooks](src/hooks/) and [src/context](src/context/) | Location, chat connections, sessions, and running preferences |
+| [src/api](src/api/) | Request handling, authentication headers, and API origin validation |
+| [server/src/routes](server/src/routes/) and [server/src/services](server/src/services/) | HTTP endpoints, business logic, and integrations |
+| [server/src/db](server/src/db/) and [server/src/ws](server/src/ws/) | Database initialization, seed data, and WebSocket rooms |
+| [scripts](scripts/) and [server/tests](server/tests/) | Build helpers, release checks, and tests |
 
-## Development checks
+Android discovery, meeting selection, and route drawing use Leaflet with [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles. The map library ships with the app. Street tiles require connectivity. Route cards draw lightweight previews from waypoint data.
 
-Run these checks from the repository root.
-
-```sh
-npx expo lint
-npx tsc --noEmit
-npm --prefix server run build
-npm --prefix server test
-```
-
-The server test command prepares a MongoDB binary before running Jest. The first run may need network access to download it.
-
-## Deployment
-
-**API.** Install development dependencies in the build stage and run `npm --prefix server run build`. In the runtime environment, run `node dist/index.js` from the `server/` directory with production dependencies and server environment variables available. The `npm start` script recompiles TypeScript, so it requires build tools. Configure the reverse proxy to forward WebSocket upgrades and use `/ready` for readiness checks.
-
-**Safety alerts.** Configure an HTTPS `SAFETY_DISPATCH_WEBHOOK_URL` and test it with a controlled contact. The receiver must deduplicate requests by the `Idempotency-Key` header (timer ID). The server allows five seconds per request and retries unconfirmed requests up to twice at intervals of at least 30 seconds. A 2xx response confirms service acceptance only. If configuration or the emergency contact is missing, or all attempts fail, the timer stays open for manual action.
-
-**App.** Set `EXPO_PUBLIC_API_URL` to the deployed HTTPS API origin in the production build environment. Run `npm run check:api` with the same value before exporting web or publishing updates. Production EAS builds run this check automatically. It requires a successful `/ready` response with a healthy persistent database. The [EAS configuration](eas.json) defines development, preview, and production profiles. The development profile targets an Android APK or the iOS Simulator.
-
-### Android preview updates
-
-Install a preview APK built with Expo Updates once. For compatible JavaScript and asset changes, run the checks below before publishing to preview testers. Set the same public API origin locally and in the Expo preview environment. The Expo Update command reads the selected environment separately from the build profile.
+## Testing
 
 ```sh
 npx expo lint
 npx tsc --noEmit
 node --test scripts/*.test.js
+npm --prefix server run build
+npm --prefix server test
+```
+
+The map test uses headless Chrome. Set `CHROME_BIN` to a Chromium executable if `google-chrome-stable` is unavailable. Without a browser, the test is skipped. The server suite uses Jest and may download a MongoDB binary on its first run.
+
+Before distributing an Android build, check these flows on a physical phone.
+
+- Open Discover, switch to Map, drag the center pin, and select a runner.
+- Choose a meeting spot, draw a route, and verify its preview in Routes.
+- Open an accepted invitation and type a multiline message. Confirm the composer and send button stay above the keyboard.
+- Close and reopen the app to verify session restoration.
+
+## Deployment
+
+### API
+
+Install development dependencies during the build stage and run `npm --prefix server run build`. Start the compiled API with `node dist/index.js` from `server/`. The alternative `npm start` recompiles TypeScript and requires build tools.
+
+Set `NODE_ENV=production`, configure persistent MongoDB, and provide a private `JWT_SECRET`. Mount persistent storage at `UPLOAD_DIR` for avatars. Forward WebSocket upgrades on `/ws` and use `/ready` for health checks.
+
+### Android builds
+
+The [EAS profiles](eas.json) define separate development, preview, and production channels. Sign in to an Expo account with access to the linked project. If you maintain a fork, link your own EAS project and review the update URL and preview API origin before building.
+
+| Goal | Command |
+| --- | --- |
+| Development client | `npx eas-cli@latest build --platform android --profile development` |
+| Installable preview APK | `npx eas-cli@latest build --platform android --profile preview` |
+| Production build | `npx eas-cli@latest build --platform android --profile production` |
+
+The preview profile pins its API origin in `eas.json`. This value takes precedence over the same variable in the EAS environment. Set `EXPO_PUBLIC_API_URL` separately for production. Production builds run `npm run check:api` automatically and require a healthy, persistent database.
+
+### Over-the-air updates
+
+Use EAS Update for compatible JavaScript and asset changes. The [runtime fingerprint](app.json) keeps updates scoped to compatible builds. Changes to native dependencies, permissions, or other native configuration require a new build.
+
+Run the [development checks](#testing) first. Verify that the local API origin, the preview build profile, and the EAS preview environment agree. The update command reads the selected environment separately from the build profile.
+
+```sh
 npm run check:api
 npx eas-cli@latest update --channel preview --environment preview --platform android --message "Describe the change"
 ```
 
-Open Pace online to download the update, then close and reopen it to apply it. The fingerprint policy separates incompatible native runtimes. Build a new APK when changing native dependencies, permissions or other native configuration.
+Open the installed preview build online to download the update, then close and reopen Pace to apply it.
 
-Android discovery, meeting selection and route drawing use Leaflet with OpenStreetMap tiles. The install script bundles Leaflet locally. Set `CHROME_BIN` to a Chromium executable to run the map interaction test on systems without `google-chrome-stable`. On a physical phone, check map loading, drag the center pin, select a runner, choose a meeting spot and add two route points. Confirm that the routes list renders the path.
+### Alert delivery
+
+Test the safety webhook with a controlled contact. The receiver must deduplicate requests using the timer ID in the `Idempotency-Key` header. Each request has a five-second timeout. The server retries unconfirmed requests up to twice, at least 30 seconds apart.
+
+A successful HTTP response confirms that the service accepted the request. It does not confirm that the contact received the alert. If configuration or contact details are missing, or all attempts fail, the timer remains open for manual action.
 
 ## License
 
