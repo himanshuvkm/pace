@@ -15,7 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { TabHeader } from '@/components/tab-header';
@@ -204,7 +204,11 @@ export default function ProfileScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.page}>
-      <TabHeader title="Profile" />
+      <TabHeader title="Profile">
+        <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: colors.accent, fontWeight: "600" }}>‹ Back</Text>
+        </Pressable>
+      </TabHeader>
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.page} contentContainerStyle={styles.content}>
 
       {/* Main Profile Card */}

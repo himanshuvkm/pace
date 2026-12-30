@@ -21,8 +21,8 @@ export default function AppTabs() {
           <TabTrigger name="routes" href="/(tabs)/routes" asChild>
             <TabButton icon={require('../../assets/images/pace/routes.png')}>Routes</TabButton>
           </TabTrigger>
-          <TabTrigger name="profile" href="/(tabs)/profile" asChild>
-            <TabButton icon={require('../../assets/images/pace/profile.png')}>Profile</TabButton>
+          <TabTrigger name="messages" href="/(tabs)/messages" asChild>
+            <TabButton icon={require('../../assets/images/pace/messages.png')}>Messages</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

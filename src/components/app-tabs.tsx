@@ -38,10 +38,10 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="messages">
+        <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          src={require('../../assets/images/pace/profile.png')}
+          src={require('../../assets/images/pace/messages.png')}
           renderingMode="template"
         />
       </NativeTabs.Trigger>

@@ -193,31 +193,32 @@ export default function ChatScreen() {
             <Text style={styles.bannerPostPlan}>{invite.post_run_plan}</Text>
           ) : null}
 
-          {/* Arrival Status & Check-In Row */}
-          <View style={styles.arrivalStatusRow}>
-            {invite.status!=='completed'&&<Pressable style={{minHeight:44,justifyContent:'center'}} onPress={()=>router.push({pathname:'/run/complete/[id]',params:{id}})}><Text style={{color:theme.primary,fontFamily:'Outfit_600SemiBold'}}>Finish run</Text></Pressable>}
-            {partnerArrival ? (
-              <Text style={styles.partnerArrivalText}>
-                {partner?.name} has arrived at the spot!
-              </Text>
-            ) : null}
+          {invite.status !== 'completed' && (
+            <View style={styles.arrivalStatusRow}>
+              <Pressable style={{minHeight:44,justifyContent:'center'}} onPress={()=>router.push({pathname:'/run/complete/[id]',params:{id}})}><Text style={{color:theme.primary,fontFamily:'Outfit_600SemiBold'}}>Finish run</Text></Pressable>
+              {partnerArrival ? (
+                <Text style={styles.partnerArrivalText}>
+                  {partner?.name} has arrived at the spot!
+                </Text>
+              ) : null}
 
-            {myArrival ? (
-              <Text style={styles.checkedInBadge}>✓ You checked in at spot</Text>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleArrivalCheckIn}
-                disabled={checkingIn}
-                style={[styles.inlineCheckInBtn, { backgroundColor: theme.primary }]}>
-                {checkingIn ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.inlineCheckInText}>Check in</Text>
-                )}
-              </Pressable>
-            )}
-          </View>
+              {myArrival ? (
+                <Text style={styles.checkedInBadge}>✓ You checked in at spot</Text>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleArrivalCheckIn}
+                  disabled={checkingIn}
+                  style={[styles.inlineCheckInBtn, { backgroundColor: theme.primary }]}>
+                  {checkingIn ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.inlineCheckInText}>Check in</Text>
+                  )}
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
       ) : null}
 
@@ -298,7 +299,7 @@ export default function ChatScreen() {
               <Text style={styles.emptyIcon}></Text>
               <Text style={styles.emptyTitle}>Plan your run together</Text>
               <Text style={styles.emptySubtitle}>
-                You’re running together! Say hello and confirm where to meet.
+                {invite?.status === 'completed' ? 'No messages for this run.' : 'You’re running together! Say hello and confirm where to meet.'}
               </Text>
             </View>
           }
@@ -314,42 +315,49 @@ export default function ChatScreen() {
         </View>
       )}
 
-      {/* In-Chat Action Bar (Share Location & Quick Prompts) */}
-      <View style={styles.actionBar}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleShareLocation}
-          style={[styles.shareLocationBtn, { borderColor: theme.primary }]}>
-          <Text style={[styles.shareLocationText, { color: theme.primary }]}>
-            Share GPS Location
-          </Text>
-        </Pressable>
-
-        <FlatList
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-          data={QUICK_PROMPTS}
-          keyExtractor={(item) => item}
-          renderItem={({ item }) => (
+      {invite?.status === 'completed' ? (
+        <Text style={[styles.emptySubtitle, { paddingBottom: insets.bottom + 16 }]}>
+          Run completed · Read-only chat
+        </Text>
+      ) : invite ? (
+        <>
+          {/* In-Chat Action Bar (Share Location & Quick Prompts) */}
+          <View style={styles.actionBar}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => handleSend(item)}
-              style={styles.promptChip}>
-              <Text style={styles.promptText}>{item}</Text>
+              onPress={handleShareLocation}
+              style={[styles.shareLocationBtn, { borderColor: theme.primary }]}>
+              <Text style={[styles.shareLocationText, { color: theme.primary }]}>
+                Share GPS Location
+              </Text>
             </Pressable>
-          )}
-        />
-      </View>
 
-      {/* Input Bar */}
-      <MessageComposer
-        bottom={keyboardOpen ? 0 : insets.bottom}
-        primary={theme.primary}
-        onSend={handleSend}
-        sendTyping={sendTyping}
-      />
+            <FlatList
+              horizontal
+              keyboardShouldPersistTaps="handled"
+              showsHorizontalScrollIndicator={false}
+              data={QUICK_PROMPTS}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => handleSend(item)}
+                  style={styles.promptChip}>
+                  <Text style={styles.promptText}>{item}</Text>
+                </Pressable>
+              )}
+            />
+          </View>
 
+          {/* Input Bar */}
+          <MessageComposer
+            bottom={keyboardOpen ? 0 : insets.bottom}
+            primary={theme.primary}
+            onSend={handleSend}
+            sendTyping={sendTyping}
+          />
+        </>
+      ) : null}
       {/* Safety Beacon Modal */}
       {invite ? (
         <SafetyBeaconModal
