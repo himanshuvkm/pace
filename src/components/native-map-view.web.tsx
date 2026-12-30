@@ -33,7 +33,7 @@ export function NativeMapView({
   addressName,
   isGpsActive,
 }: NativeMapViewProps) {
-  const { mode, theme } = useRunMode();
+  const { theme } = useRunMode();
   const [selectedRunner, setSelectedRunner] = useState<Runner | null>(runners[0] || null);
 
   const { width } = useWindowDimensions();
@@ -102,11 +102,8 @@ export function NativeMapView({
               height: mapSize - 40,
               left: 20,
               top: 20,
-              borderColor: mode === 'running_date' ? '#C52668' : palette.blue,
-              backgroundColor:
-                mode === 'running_date'
-                  ? 'rgba(197, 38, 104, 0.08)'
-                  : 'rgba(57, 69, 235, 0.08)',
+              borderColor: palette.blue,
+              backgroundColor: "rgba(57, 69, 235, 0.08)",
             },
           ]}
         />
@@ -140,7 +137,7 @@ export function NativeMapView({
         {runners.map((runner) => {
           const { x, y } = getCoordinates(runner.last_lat, runner.last_lng);
           const isSelected = selectedRunner?.id === runner.id;
-          const pinColor = runner.mode_preference === 'running_date' ? '#C52668' : palette.blue;
+          const pinColor = palette.blue;
 
           return (
             <Pressable

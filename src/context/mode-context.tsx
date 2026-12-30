@@ -1,9 +1,6 @@
 import { pace, night } from '@/constants/pace';
 import type { RunningRoute } from '@/types/route';
 import React, { createContext, useContext, useState } from 'react';
-import { useAuth } from './auth-context';
-
-export type RunMode = 'pace_partner' | 'running_date';
 
 export interface ModeTheme {
   primary: string;
@@ -13,27 +10,16 @@ export interface ModeTheme {
   icon: string;
 }
 
-export const MODE_THEMES: Record<RunMode, ModeTheme> = {
-  pace_partner: {
-    primary: '#A6331B',
-    light: '#FBE5DE',
-    dark: '#702211',
-    label: 'Pace Partner',
-    icon: '⚡',
-  },
-  running_date: {
-    primary: '#1B543D',
-    light: '#D9F3E3',
-    dark: '#123426',
-    label: 'Running Date',
-    icon: '❤️',
-  },
+const theme: ModeTheme = {
+  primary: '#A6331B',
+  light: '#FBE5DE',
+  dark: '#702211',
+  label: 'Pace Partner',
+  icon: '⚡',
 };
 
 interface ModeContextType {
-  mode: RunMode;
-  setMode: (mode: RunMode) => void;
-  toggleMode: () => void;
+  mode: 'pace_partner';
   theme: ModeTheme;
   colors: typeof pace;
   dark: boolean;
@@ -45,31 +31,12 @@ interface ModeContextType {
 const ModeContext = createContext<ModeContextType | null>(null);
 
 export function ModeProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
-  const defaultMode: RunMode =
-    user?.mode_preference === 'running_date' ? 'running_date' : 'pace_partner';
-  const [selectedMode, setSelectedMode] = useState<RunMode | null>(null);
-
   const [dark, setDark] = useState(false);
   const [route, selectRoute] = useState<RunningRoute | null>(null);
-  const mode = selectedMode ?? defaultMode;
-
-  const setMode = (newMode: RunMode) => {
-    setSelectedMode(newMode);
-  };
-
-  const toggleMode = () => {
-    setSelectedMode(mode === 'pace_partner' ? 'running_date' : 'pace_partner');
-  };
-
-  const theme = MODE_THEMES[mode];
-
   return (
     <ModeContext.Provider
       value={{
-        mode,
-        setMode,
-        toggleMode,
+        mode: 'pace_partner',
         theme,
         colors: dark ? night : pace,
         dark,

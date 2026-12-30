@@ -71,12 +71,7 @@ export default function ProfileScreen() {
     }, [fetchVouchers, fetchActiveTimer])
   );
 
-  const modeDisplay =
-    user?.mode_preference === 'pace_partner'
-      ? 'Run partner'
-      : user?.mode_preference === 'running_date'
-      ? 'Run date'
-      : 'Run partner + run date';
+  const modeDisplay = 'Run partner';
 
   const handleSyncLocation = async () => {
     setSyncingLocation(true);
@@ -349,7 +344,7 @@ export default function ProfileScreen() {
           {user?.last_lng ? Number(user.last_lng).toFixed(4) : '77.2090'}° E
         </Text>
         <Text style={styles.geoHelpText}>
-          Your location determines which pace partners and running dates appear within your hyper-local search radius.
+          Your location determines which pace partners appear within your hyper-local search radius.
         </Text>
         {locationStatus ? (
           <Text style={[styles.contactSavedText, { marginTop: 6 }]}>{locationStatus}</Text>

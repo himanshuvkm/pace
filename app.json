@@ -50,7 +50,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "PACE uses your location to discover pace partners and running dates within your local radius."
+          "locationAlwaysAndWhenInUsePermission": "PACE uses your location to discover pace partners within your local radius."
         }
       ],
       [

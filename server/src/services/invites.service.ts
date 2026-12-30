@@ -148,7 +148,7 @@ export async function createInvite(
   // Trigger push notification to recipient
   void sendPushNotification(input.receiver_id, {
     title: 'New Run Proposal! 🏃',
-    body: `${senderName} proposed a ${input.run_mode === 'running_date' ? 'Running Date' : 'Pace Partner'} run at ${input.meeting_spot_name}`,
+    body: `${senderName} proposed a Pace Partner run at ${input.meeting_spot_name}`,
     data: { type: 'new_invite', inviteId: id },
   });
 

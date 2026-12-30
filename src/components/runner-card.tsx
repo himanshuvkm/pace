@@ -109,7 +109,7 @@ export function RunnerCard({
   onNext?: () => void;
   onOpen?: () => void;
 }) {
-  const { theme, colors: c, mode } = useRunMode();
+  const { theme, colors: c } = useRunMode();
   const { user } = useAuth();
   const swipe = PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, g) =>
@@ -215,7 +215,7 @@ export function RunnerCard({
           >
             <Icon name="directions-run" color="white" size={21} />
             <Text style={{ color: 'white', fontFamily: type.label, fontSize: 16 }}>
-              {mode === 'pace_partner' ? 'Invite to run' : 'Plan running date'}
+              Invite to run
             </Text>
           </Pressable>
         </View>

@@ -19,7 +19,7 @@ import { SendInviteModal } from '@/components/send-invite-modal';
 
 export default function DiscoverScreen() {
   const { user } = useAuth();
-  const { colors: c, mode, setMode, dark, toggleDark, route, selectRoute } = useRunMode();
+  const { colors: c, mode, dark, toggleDark, route, selectRoute } = useRunMode();
   const loc = useUserLocation();
   const center = route?.waypoints[0] ?? loc.coords;
   const { lat, lng } = center;
@@ -166,14 +166,6 @@ export default function DiscoverScreen() {
           }}
         />
       )}
-      <SegmentedControl
-        options={[
-          ['pace_partner', 'Pace Partner'],
-          ['running_date', 'Running Date'],
-        ]}
-        value={mode}
-        onChange={setMode}
-      />
       <View style={s.row}>
         <View style={[s.row, s.field, { backgroundColor: c.white, borderColor: c.line }]}>
           <Icon name="search" size={20} color={c.muted} />

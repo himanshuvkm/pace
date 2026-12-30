@@ -1,4 +1,3 @@
-import Icon from '@expo/vector-icons/MaterialIcons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { pace } from '@/constants/pace';
 import { useRunMode } from '@/context/mode-context';
@@ -34,13 +33,6 @@ export function SegmentedControl<T extends string | number>({
               pressed && styles.pressed,
             ]}
           >
-            {(key === 'pace_partner' || key === 'running_date') && (
-              <Icon
-                name={key === 'pace_partner' ? 'directions-run' : 'local-cafe'}
-                size={18}
-                color={selected ? 'white' : colors.secondary}
-              />
-            )}
             <Text
               style={[
                 styles.label,

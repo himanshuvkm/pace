@@ -194,7 +194,7 @@ export default function InvitesScreen() {
                       {!isSender ? `From: ${partner?.name}` : `To: ${partner?.name}`}
                     </Text>
                     <Text style={styles.modeTag}>
-                      {item.run_mode === 'pace_partner' ? 'Run partner' : 'Run date'}
+                      Run partner
                     </Text>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>

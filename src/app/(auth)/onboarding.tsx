@@ -21,11 +21,6 @@ import { Radius } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import type { OnboardingParams } from '@/types/auth';
 
-const modes: { value: OnboardingParams['mode_preference']; title: string; detail: string }[] = [
-  { value: 'pace_partner', title: 'Pace partner', detail: 'Find a training buddy' },
-  { value: 'running_date', title: 'Running date', detail: 'Meet someone new' },
-  { value: 'both', title: 'Both', detail: 'Keep every option open' },
-];
 const paces = [4.5, 5, 5.5, 6, 6.5];
 const distances = [3, 5, 7.5, 10, 15];
 const times: OnboardingParams['preferred_time_slot'][] = ['morning', 'evening', 'flexible'];
@@ -63,7 +58,6 @@ export default function OnboardingScreen() {
       setError('Could not select a photo. Try again.');
     }
   }
-  const [mode, setMode] = useState<OnboardingParams['mode_preference']>('both');
   const [pace, setPace] = useState(5.5);
   const [distance, setDistance] = useState(5);
   const [time, setTime] = useState<OnboardingParams['preferred_time_slot']>('morning');
@@ -92,7 +86,7 @@ export default function OnboardingScreen() {
       await completeOnboarding({
         age: Number(age),
         gender,
-        mode_preference: mode,
+        mode_preference: 'pace_partner',
         pace_min_per_km: pace,
         preferred_distance_km: distance,
         preferred_time_slot: time,
@@ -135,7 +129,7 @@ export default function OnboardingScreen() {
               'Hi, ' + (user?.name.split(' ')[0] || 'runner') + '.',
               'Find your rhythm',
               'What drives you?',
-              'Choose your mode',
+              'Find runners nearby',
             ][step]
           }
         </Text>
@@ -145,7 +139,7 @@ export default function OnboardingScreen() {
               'Introduce yourself to nearby runners.',
               'Pick a pace you could hold while chatting.',
               'Share what makes a run worth waking up for.',
-              'Switch between modes any time in Discover.',
+              'Choose how to share your location.',
             ][step]
           }
         </Text>
@@ -247,20 +241,6 @@ export default function OnboardingScreen() {
         )}
         {step === 3 && (
           <>
-            <Section title="What are you looking for?">
-              <View style={styles.modeList}>
-                {modes.map((item) => (
-                  <Choice
-                    key={item.value}
-                    label={item.title}
-                    detail={item.detail}
-                    selected={mode === item.value}
-                    onPress={() => setMode(item.value)}
-                  />
-                ))}
-              </View>
-            </Section>
-
             <Section title="Nearby discovery">
               <Text style={styles.subtitle}>
                 Use your location to find runners nearby. Others see your approximate area. You can also
@@ -330,28 +310,6 @@ function Section({ title, children }: React.PropsWithChildren<{ title: string }>
   );
 }
 
-function Choice({
-  label,
-  detail,
-  selected,
-  onPress,
-}: {
-  label: string;
-  detail: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}>
-      <View style={styles.choiceCopy}>
-        <Text style={styles.choiceTitle}>{label}</Text>
-        <Text style={styles.choiceDetail}>{detail}</Text>
-      </View>
-      <View style={[styles.radio, selected && styles.radioSelected]} />
-    </Pressable>
-  );
-}
-
 function Chips({
   values,
   selected,
@@ -405,7 +363,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   sectionTitle: { color: authColors.text, fontSize: 15, fontWeight: '700', marginBottom: 13 },
-  modeList: { gap: 8 },
   choice: {
     minHeight: 64,
     borderWidth: 1,
@@ -415,10 +372,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  choiceSelected: { borderColor: authColors.accent, backgroundColor: '#FBE5DE' },
-  choiceCopy: { flex: 1 },
-  choiceTitle: { color: authColors.text, fontWeight: '700', fontSize: 14 },
-  choiceDetail: { color: authColors.muted, marginTop: 3, fontSize: 13 },
   radio: { width: 19, height: 19, borderRadius: 10, borderWidth: 1.5, borderColor: '#A1A1AA' },
   radioSelected: { borderWidth: 6, borderColor: authColors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

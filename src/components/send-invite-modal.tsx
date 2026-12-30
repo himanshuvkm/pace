@@ -53,9 +53,8 @@ export function SendInviteModal({
   onClose,
   onSuccess,
 }: SendInviteModalProps) {
-  const { mode:currentMode, theme, route } = useRunMode();
+  const { mode, theme, route } = useRunMode();
   const planned=previous?null:route;
-  const mode=previous?.run_mode??currentMode;
   const insets = useSafeAreaInsets();
 
   const [dates]=useState(nextDates);
@@ -159,7 +158,7 @@ export function SendInviteModal({
             <View style={styles.header}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.kicker, { color: theme.primary }]}>
-                  {mode === 'pace_partner' ? 'RUN PARTNER' : 'RUN DATE'}
+                  RUN PARTNER
                 </Text>
                 <Text style={styles.title}>Invite {runner.name}</Text>
               </View>

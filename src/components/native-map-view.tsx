@@ -29,7 +29,7 @@ export function NativeMapView({
   addressName,
   isGpsActive,
 }: NativeMapViewProps) {
-  const { mode, theme } = useRunMode();
+  const { theme } = useRunMode();
   const mapRef = useRef<MapView>(null);
 
   // Approximate lat/lng delta to frame radius comfortably
@@ -50,8 +50,8 @@ export function NativeMapView({
   }, [userLat, userLng, latitudeDelta, longitudeDelta]);
 
   const circleFillColor =
-    mode === 'running_date' ? 'rgba(27, 67, 50, 0.12)' : 'rgba(166, 51, 27, 0.12)';
-  const circleStrokeColor = mode === 'running_date' ? '#1B4332' : palette.blue;
+    'rgba(166, 51, 27, 0.12)';
+  const circleStrokeColor = palette.blue;
 
   return (
     <View style={styles.container}>
@@ -102,8 +102,7 @@ export function NativeMapView({
 
         {/* Nearby Runner Markers */}
         {runners.map((runner) => {
-          const isDateMode = runner.mode_preference === 'running_date';
-          const pinBg = isDateMode ? '#1B4332' : palette.blue;
+          const pinBg = palette.blue;
           const photo=resolveAssetUrl(runner.avatar_thumbnail_url||runner.avatar_url);
 
           return (
